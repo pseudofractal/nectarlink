@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This fork only, started by fork-sync.yml on pen-nightly. Builds everything as
+# an upstream nightly does (build.yml, signed with this fork's own Android key)
+# and publishes it as a pre-release tagged vX.Y.Z-nightly.N-pen.M, with each
+# file named for that tag (Nectarlink-X.Y.Z-nightly.N-pen.M-android.apk) and a
+# SHA256SUMS.txt, which is what the dotfiles' nectarlink-nightly looks for.
+name: Fork release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release's tag, vX.Y.Z-nightly.N-pen.M"
+        required: true
+        type: string
+      version:
+        description: "The version it's built at, X.Y.Z-nightly.N+canary.<pen commit>"
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build
+    permissions:
+      contents: read
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ inputs.version }}
+      ref: ${{ github.sha }}
+    secrets:
+      ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  publish:
+    name: Publish
+    permissions:
+      contents: write  # the release and its tag
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+      KEEP_RELEASES: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish it as a pre-release
+        run: |
+          set -euo pipefail
+          cd files
+          # install.sh installs upstream's release, so it stays off.
+          shopt -s nullglob
+          for file in *.exe *.dmg *.deb *.rpm *.AppImage *.tar.gz *.apk; do
+            renamed="${file//$VERSION/${TAG#v}}"
+            [ "$renamed" = "$file" ] || mv -n "$file" "$renamed"
+          done
+          assets=(*.exe *.dmg *.deb *.rpm *.AppImage *.tar.gz *.apk)
+          test -e "Nectarlink-${TAG#v}-android.apk"
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          printf '%s\n' \
+            "Upstream ${TAG%-pen.*} with feat/stylus-pen merged in, built at $VERSION from ${GITHUB_SHA:0:7}." \
+            "" \
+            "A personal build for trying the stylus pen. The APK is signed with this fork's own key, so it doesn't update over upstream's app." > notes.md
+          gh release create "$TAG" "${assets[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Pen ${TAG##*-pen.} · ${TAG#v}" --notes-file notes.md
+      - name: Keep the last few
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,createdAt \
+            --jq "[.[] | select(.tagName | test(\"-nightly\\\\.[0-9]+-pen\\\\.[0-9]+\$\"))] | sort_by(.createdAt) | reverse | .[$KEEP_RELEASES:] | .[].tagName" |
+          while read -r tag; do
+            [ "$tag" = "$TAG" ] && continue
+            echo "removing $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          done
