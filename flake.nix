@@ -45,11 +45,19 @@
             pkgs.qt6.qtdeclarative
             pkgs.qt6.qtsvg
             pkgs.qt6.qtwayland
+            pkgs.aws-lc
+            pkgs.sqlite
             pkgs.libGL
             pkgs.vulkan-loader
             pkgs.libx11
             pkgs.libxkbcommon
             pkgs.ffmpeg_8
+            pkgs.kdePackages.layer-shell-qt
+          ];
+
+          # Runtime helpers invoked via PATH (virtual mic, PC audio stream, BT HFP, Deck audio).
+          qtWrapperArgs = [
+            "--prefix" "PATH" ":" (pkgs.lib.makeBinPath [ pkgs.pulseaudio ])
           ];
 
           LRELEASE = "${qtEnv}/bin/lrelease";
@@ -171,6 +179,7 @@ EOF
             clippy
             rust-analyzer
             patchelf
+            pulseaudio
           ];
 
           buildInputs = with pkgs; [
@@ -179,11 +188,14 @@ EOF
             qt6.qtdeclarative
             qt6.qtsvg
             qt6.qtwayland
+            aws-lc
+            sqlite
             libGL
             vulkan-loader
             libx11
             libxkbcommon
             ffmpeg_8
+            kdePackages.layer-shell-qt
           ];
 
           shellHook = ''

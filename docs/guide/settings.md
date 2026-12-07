@@ -334,8 +334,8 @@ Language, startup, the tray and Nectar Island.
 | **Nectar Island** | **Off**, **On** on macOS | Shows a compact pill at the top or bottom of your primary monitor (top center by default) during active phone events. On macOS it shows them on the menu bar icon instead, with the Island's card under it, unless **Island style** is **Floating**. |
 | **Island style** *(macOS, shown when Nectar Island is On)* | **In the menu bar** | **In the menu bar** shows a call's time, a transfer's percentage or a small note for media on the menu bar icon; click it for the card. **Floating** shows the pill below the menu bar instead. |
 | **Island triggers** *(shown when Nectar Island is On)* | **Calls**: On, **Transfers**: On, **Media**: On, **Alerts**: Off | Toggles which phone events expand `Nectar Island`: incoming/active **Calls**, active file **Transfers**, now-playing **Media**, and phone notification **Alerts** (including OTPs, timers, and recordings). In the Mac's menu bar there's no **Alerts**: notifications stay notifications. |
-| **Island edge** *(Windows, macOS and Linux X11, shown when the pill is on)* | **Top** | Places `Nectar Island` along the **Top** of the screen, or at the **Bottom** just above the taskbar, Dock or panel. On Wayland, drag the pill instead. |
-| **Island position** *(Windows, macOS and Linux X11, shown when the pill is on)* | **Center** | Where the pill sits along that edge: **Left**, **Center** or **Right**. |
+| **Island edge** *(Windows, macOS, Linux X11 and Wayland with layer-shell, shown when the pill is on)* | **Top** | Places `Nectar Island` along the **Top** of the screen, or at the **Bottom** just above the taskbar, Dock or panel. On Wayland without layer-shell, such as GNOME, drag the pill instead. |
+| **Island position** *(Windows, macOS, Linux X11 and Wayland with layer-shell, shown when the pill is on)* | **Center** | Where the pill sits along that edge: **Left**, **Center** or **Right**. |
 | **Keep out of the way** *(Windows, shown when Nectar Island is On)* | **On** | With a window under it, the pill gets small and clicks go through to the window; rest the pointer on it to bring it back. Hidden behind full-screen apps, except for calls. |
 | **Island size** *(shown when Nectar Island is On)* | `Small`, `Normal` (default), `Large` | How big the Island is, on top of App size. |
 
@@ -402,7 +402,7 @@ The Doctor, the network, the API and logs.
 | **Iroh relay servers** | **Manage** button | Active routes, their latency, and the relay servers in use. |
 | **Local automation API** | **Off** (default port `53320`) | Starts the loopback-only HTTP/JSON server (`127.0.0.1:<port>`) for PowerToys, AutoHotkey, and scripts, and writes the 256-bit Bearer token to `%LOCALAPPDATA%\Nectarlink\api-token.json`. |
 | **Notifications and messages** *(with the API on)* | **Off** | Tools using the API can also read your phones' notifications, conversations, call history and photos. Apps you hide stay hidden. |
-| **Detailed log** | Toggle, **Off** by default | Also logs what the USB cable, the connection and a call's sound do, step by step, to find out why something doesn't connect. The log still holds no names, numbers, messages, files or addresses. Turn it off again when you're done: it fills the log's two files faster. |
+| **Detailed log** | Toggle, **Off** by default | Also logs what the USB cable, the connection and a call's sound do, step by step, to find out why something doesn't connect, and on Windows each click on the tray icons and how media commands and **Open the player's app** went for players on this PC, and how each stroke of a phone's stylus was played on Windows and Linux (samples, rate, delay, late samples). The log still holds no names, numbers, messages, files or addresses. Turn it off again when you're done: it fills the log's two files faster. |
 | **View the log** | **View** button | Shows the end of this app's log, updating as it goes, with a box to show only the lines with a word (`usb`, `heartbeat`, `call`…), **Copy** and **Open folder**. |
 
 ---
@@ -451,7 +451,7 @@ On Android, tap **Settings** in the floating bottom dock. You can view all setti
 
 #### Customizing Home on Android
 
-Each paired device keeps its own Home layout. The PC card comes first, with the PC's name as its title, then **Control** and **Now playing**. Live banners and incoming requests always show above the cards. Setup cards, the send queue and transfers sit under the PC card and the **Control** and **Now playing** cards right after it; on a Home you arranged, they sit under the PC card wherever you put it.
+Each paired device keeps its own Home layout. The PC card comes first, with the PC's name as its title, then **Control** and **Now playing**. Live banners and incoming requests always show above the cards. Setup cards, the send queue and transfers sit under the PC card and the **Control** and **Now playing** cards right after it; on a Home you arranged, they sit under the PC card wherever you put it. A clip waiting for a PC shows in a small notice above the bottom bar instead, so the cards don't move when it comes or goes.
 
 - **Permissions & setup:** The **×** hides the card until something it hasn't listed before needs setting up, with **Undo**. **Settings › Permissions** always lists everything.
 - **Transfers:** **Clear** takes sent, received, failed and cancelled transfers off the card. Ones still going stay, and the card goes once nothing is left. Your files and the Timeline keep them.
@@ -516,6 +516,7 @@ Each permission row shows its live state (**On** / **Allowed** vs **Off**) and a
 | **Data & storage › Clear everything...** | Confirmation dialog | Deletes all clipboard history, `Timeline`, transfer records, and temporary caches on this phone while keeping your paired PCs and settings. |
 | **About › NectarLink `<version>` & Check for updates** | **Check for updates** button | Shows the installed version and checks the channel's signed update feed for a newer APK, checked against its SHA-256 before it installs. |
 | **About › Update channel** | **Stable** (**Nightly** on a nightly build) | As on the PC. A paired PC tells the phone about new builds, so the phone rarely checks on its own: once a day on **Stable**, every six hours on **Nightly**, and when the app opens. |
+| **About › Check for updates automatically** | **On** | Checks GitHub for a newer build on its own: on the schedule above and when a paired PC hears of one. Off, the phone checks only when you tap **Check for updates**, and **Install updates automatically** is off with it. |
 | **About › Install updates automatically** | **On** | Installs a newer build by itself. Android 12 and later install it without asking once NectarLink has installed an update before; otherwise a notification asks for one tap. Needs **Install unknown apps** allowed for NectarLink. |
 | **About › Send an anonymous daily count** | **On** | As on the PC. |
 

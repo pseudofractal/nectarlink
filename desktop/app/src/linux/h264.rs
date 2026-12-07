@@ -366,6 +366,11 @@ impl Decoder {
         false
     }
 
+    /// [`Decoder::on_gpu`] for the log: known as soon as the decoder is made.
+    pub fn gpu_known(&self) -> Option<bool> {
+        Some(self.on_gpu())
+    }
+
     pub fn codec(&self) -> &str {
         self.codec_name
     }
@@ -535,11 +540,6 @@ impl Decoder {
             }
         }
     }
-}
-
-pub(crate) fn supports_hevc_hardware() -> bool {
-    static SUPPORTED: OnceLock<bool> = OnceLock::new();
-    *SUPPORTED.get_or_init(|| Decoder::new_gpu("h265").is_ok_and(|decoder| decoder.on_gpu()))
 }
 
 /// Split an Annex-B bitstream (`00 00 01` or `00 00 00 01` start codes) into individual

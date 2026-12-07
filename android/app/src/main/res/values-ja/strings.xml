@@ -24,7 +24,7 @@
     <string name="pair_failed_rejected">コードが一致しなかったため、何もペアリングされませんでした。</string>
     <string name="pair_failed_declined">いずれかのデバイスでペアリングが拒否されました。</string>
     <string name="pair_failed_expired">コードの有効期限が切れました。PCで新しいコードを表示してください。</string>
-    <string name="pair_failed_unreachable">PCに接続できませんでした。両方が同じネットワークにつながっているか確認してください。</string>
+    <string name="pair_failed_unreachable">PCに接続できませんでした。両方が同じネットワークにつながっているか確認してください。PCにこのスマートフォンが表示されない場合は、PCのNectarLinkで接続診断を開いてください。</string>
     <string name="pair_failed_not_pairing">相手のデバイスはペアリングの準備ができていません。相手のペアリング画面を開いてから、もう一度お試しください。</string>
     <string name="pair_failed_other">それはNectarLinkのペアリングコードではないか、何か不具合が起きたようです。</string>
     <string name="your_pc">お使いのPC</string>
@@ -511,6 +511,22 @@
     <string name="pc_mirror_mode_mouse_desc">操作: マウスポインター。タップすると直接タッチしてクリックできます</string>
     <string name="pc_mirror_mouse_hint">ドラッグでポインターを移動。タップでクリック、長押ししてドラッグで選択、2本指でスクロールや拡大・縮小。</string>
     <string name="pc_mirror_left_click">左クリック</string>
+    <string name="screen_controls_edit">画面のコントロールをカスタマイズ</string>
+    <string name="screen_controls_normal">通常</string>
+    <string name="screen_controls_actions">コントロール</string>
+    <string name="screen_controls_left">左パネル</string>
+    <string name="screen_controls_right">右パネル</string>
+    <string name="screen_controls_add">アクションを追加</string>
+    <string name="screen_controls_move_left">左パネルに移動</string>
+    <string name="screen_controls_move_right">右パネルに移動</string>
+    <string name="screen_controls_touchpad">タッチパッドを表示</string>
+    <string name="screen_controls_reset">初期設定に戻す</string>
+    <string name="screen_controls_builtin">組み込みアクション</string>
+    <string name="screen_controls_input_mode">タッチ / マウス</string>
+    <string name="screen_controls_monitor">モニターを切り替える</string>
+    <string name="screen_controls_quality">ストリーミング画質</string>
+    <string name="screen_controls_missing_tile">Deck タイルを利用できません</string>
+    <string name="screen_controls_update_deck">以前作成した Deck タイルを追加するには、PC 側の NectarLink を更新してください。</string>
 
     <!-- Voice recorder to PC -->
     <string name="action_record_pc">録音</string>
@@ -914,6 +930,7 @@
 
     <!-- Send queue -->
     <string name="send_queue_title_count">送信待ち · %1$d</string>
+    <string name="send_queue_resend">再送信</string>
     <string name="send_queue_cancel_all">すべてキャンセル</string>
     <string name="send_queue_clear">クリア</string>
     <string name="send_queue_waiting_for">%1$s を待機中</string>
@@ -1493,6 +1510,8 @@
     <string name="update_done_text">タップして開きます。PCは自動的に再接続されます。</string>
     <string name="update_auto_title">アップデートを自動的にインストールする</string>
     <string name="update_auto_text">GitHubからの新バージョンはバックグラウンドでインストールされます。</string>
+    <string name="update_check_auto_title">アップデートを自動的に確認する</string>
+    <string name="update_check_auto_text">GitHubで新しいバージョンを1日1回（Nightlyでは6時間ごとに）確認します。</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">更新チャネル</string>
@@ -1682,7 +1701,7 @@
     <string name="crash_card_sent">ありがとうございます。クラッシュレポートを送信しました</string>
     <string name="crash_card_title">NectarLink が予期せず終了しました</string>
     <string name="crash_card_failed">クラッシュレポートを送信できませんでした。「先に確認」から別の方法で送ってください。</string>
-    <string name="crash_card_body">クラッシュレポートは修正に役立ちます。NectarLink のどこで起きたかと使用中のバージョンだけで、個人的な情報は含まれません。</string>
+    <string name="crash_card_body">クラッシュレポートは修正に役立ちます。GitHub の公開 Issue として投稿され、NectarLink のどこで起きたか、お使いのデバイスのバージョン・システム・機種、チェック結果、各機能の動作状況が含まれます。</string>
     <string name="crash_card_look">先に確認</string>
     <string name="crash_card_off">クラッシュについて尋ねない</string>
     <string name="crash_card_fixed">このクラッシュは NectarLink %1$s で修正されています。アップデートして修正を適用してください。</string>

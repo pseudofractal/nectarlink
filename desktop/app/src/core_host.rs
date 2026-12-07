@@ -241,7 +241,9 @@ pub fn compute_capabilities(
         }
         #[cfg(target_os = "linux")]
         {
-            if crate::win::h264::supports_hevc_hardware() {
+            // As far as known without opening the GPU here (#1179):
+            // `video_probe` adds it once a probe process has answered.
+            if crate::win::video_probe::hevc_decode() {
                 caps.push(nectarlink_core::MIRROR_HEVC.into());
             }
             if crate::win::vcam::dll_path().is_some() || crate::win::vcam::is_registered() {
@@ -303,6 +305,10 @@ pub fn compute_capabilities(
             caps.push(nectarlink_core::INPUT_GAMEPAD.into());
         }
         caps.push(nectarlink_core::INPUT_GESTURES.into());
+        // The phone's stylus as a pen tablet, while it views this PC's screen.
+        if crate::pen_player::is_available() {
+            caps.push(nectarlink_core::MIRROR_PEN.into());
+        }
     }
     if crate::win::vcam::is_registered() {
         caps.push(nectarlink_core::WEBCAM_ADDON_VCAM.into());
@@ -338,6 +344,10 @@ const START_RETRIES: [Duration; 3] =
 
 async fn run(data_dir: PathBuf, platform: Arc<dyn Platform>) {
     let host = host();
+    // What the video hardware can do, from disk, before the first capability
+    // list; it never opens the GPU in this process (#1179).
+    #[cfg(target_os = "linux")]
+    crate::win::video_probe::load_cached(&data_dir);
     let wake = crate::win::wol::query_wake_status();
     let config = || {
         let settings = crate::settings::Settings::load(&data_dir);
@@ -434,6 +444,10 @@ async fn run(data_dir: PathBuf, platform: Arc<dyn Platform>) {
             }
         });
     }
+    // Nothing saved yet (or the drivers changed): a probe process finds it,
+    // and phones get the new capabilities when it answers.
+    #[cfg(target_os = "linux")]
+    crate::win::video_probe::probe_if_unknown(data_dir.clone(), refresh_capabilities);
     host.hub.update(|s| {
         let mut changes = s.set_devices(devices);
         for m in matrices {

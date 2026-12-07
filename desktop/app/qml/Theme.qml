@@ -21,8 +21,17 @@ QtObject {
         ? JSON.parse(AppController.systemAccent) : null
     readonly property bool dark: Preferences.colorMode === "dark"
                                  || (Preferences.colorMode === "system" && AppController.systemDark)
-    readonly property bool amoled: dark && Preferences.amoled && (graphite || Preferences.seed === "black")
+    readonly property bool amoled: dark && Preferences.amoled && !fluent && !hive
+        && (graphite || Preferences.seed === "black")
     readonly property bool reduceMotion: AppController.reduceMotion
+    // Whether the window asks Windows 11 for its backdrop. Glass is
+    // translucent by design and always has its Acrylic, AMOLED included;
+    // Fluent shows the one picked for it; Bloom and Graphite follow the Mica
+    // switch unless pure black covers it; Hive keeps its own fixed colors.
+    readonly property bool backdropWanted: !hive
+        && (glass || (fluent ? Preferences.fluentBackdrop !== "none" : (Preferences.backdrop && !amoled)))
+    // The Mica switch in Settings: only for the themes it controls.
+    readonly property bool micaSwitchShown: !hive && !glass && !fluent
 
     // ---- Hive's comb ----
     readonly property var comb: Tokens.data.themes.hive.comb
@@ -190,10 +199,18 @@ QtObject {
         })()
         : graphite ? "transparent"
         : (glass
-            ? Qt.tint(
-                Qt.rgba(surfaceContainer.r, surfaceContainer.g, surfaceContainer.b, amoled ? 0.56 : (dark ? 0.36 : 0.52)),
-                Qt.rgba(primary.r, primary.g, primary.b, dark ? 0.08 : 0.06)
-            )
+            ? (dark
+                ? Qt.tint(
+                    Qt.tint(
+                        Qt.rgba(surfaceContainer.r, surfaceContainer.g, surfaceContainer.b, amoled ? 0.48 : 0.34),
+                        Qt.rgba(1, 1, 1, amoled ? 0.045 : 0.06)
+                    ),
+                    Qt.rgba(primary.r, primary.g, primary.b, 0.06)
+                )
+                : Qt.tint(
+                    Qt.rgba(1, 1, 1, 0.58),
+                    Qt.rgba(primary.r, primary.g, primary.b, 0.05)
+                ))
             : (artworkAmbientActive
                 ? Qt.rgba(surfaceContainer.r, surfaceContainer.g, surfaceContainer.b, dark ? 0.74 : 0.80)
                 : (amoled
@@ -209,7 +226,7 @@ QtObject {
         ? Qt.rgba(primary.r, primary.g, primary.b, dark ? 0.14 : 0.16)
         : graphite ? outlineVariant
         : (glass
-            ? (dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.28))
+            ? (dark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.58))
             : (artworkAmbientActive
                 ? Qt.rgba(outlineVariant.r, outlineVariant.g, outlineVariant.b, dark ? 0.36 : 0.45)
                 : (amoled ? "#1D1F27" : "transparent")))
@@ -220,8 +237,8 @@ QtObject {
         : graphite ? "transparent"
         : (glass
             ? Qt.tint(
-                Qt.rgba(1, 1, 1, dark ? 0.08 : 0.48),
-                Qt.rgba(primary.r, primary.g, primary.b, dark ? 0.08 : 0.06)
+                Qt.rgba(1, 1, 1, dark ? (amoled ? 0.07 : 0.095) : 0.54),
+                Qt.rgba(primary.r, primary.g, primary.b, dark ? 0.07 : 0.05)
             )
             : (artworkAmbientActive
                 ? Qt.rgba(surfaceContainerHigh.r, surfaceContainerHigh.g, surfaceContainerHigh.b, dark ? 0.76 : 0.82)
@@ -237,15 +254,15 @@ QtObject {
         : graphite ? "transparent"
         : Qt.tint(
             ambientBlurActive
-                ? Qt.rgba(surface.r, surface.g, surface.b, glass ? (amoled ? 0.54 : (dark ? 0.34 : 0.48)) : (dark ? 0.65 : 0.72))
+                ? Qt.rgba(surface.r, surface.g, surface.b, glass ? (amoled ? 0.44 : (dark ? 0.30 : 0.46)) : (dark ? 0.65 : 0.72))
                 : (amoled ? "#090A0E" : surface),
-            Qt.rgba(primaryContainer.r, primaryContainer.g, primaryContainer.b, glass ? (dark ? 0.30 : 0.38) : (artworkAmbientActive ? 0.52 : (amoled ? 0.32 : 0.68)))
+            Qt.rgba(primaryContainer.r, primaryContainer.g, primaryContainer.b, glass ? (dark ? 0.26 : 0.32) : (artworkAmbientActive ? 0.52 : (amoled ? 0.32 : 0.68)))
         )
     readonly property color heroContent: graphite || fluent ? surfaceContent : primaryContainerContent
     // Hive's rail is the comb itself; Fluent's sits straight on Mica.
     readonly property color railColor: graphite || hive || fluent ? "transparent"
         : (glass
-            ? Qt.rgba(surfaceLow.r, surfaceLow.g, surfaceLow.b, amoled ? 0.48 : (dark ? 0.28 : 0.42))
+            ? Qt.rgba(surfaceLow.r, surfaceLow.g, surfaceLow.b, amoled ? 0.40 : (dark ? 0.28 : 0.42))
             : (artworkAmbientActive
                 ? Qt.rgba(surfaceLow.r, surfaceLow.g, surfaceLow.b, dark ? 0.62 : 0.68)
                 : (amoled

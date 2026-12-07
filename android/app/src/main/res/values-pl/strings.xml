@@ -24,7 +24,7 @@
     <string name="pair_failed_rejected">Kody się nie zgadzały, więc urządzenia nie zostały sparowane.</string>
     <string name="pair_failed_declined">Parowanie zostało odrzucone na jednym z urządzeń.</string>
     <string name="pair_failed_expired">Kod wygasł. Wyświetl nowy kod na komputerze.</string>
-    <string name="pair_failed_unreachable">Nie udało się połączyć z komputerem. Upewnij się, że oba urządzenia są w tej samej sieci.</string>
+    <string name="pair_failed_unreachable">Nie udało się połączyć z komputerem. Upewnij się, że oba urządzenia są w tej samej sieci. Jeśli komputer nigdy nie pokazuje tego telefonu, otwórz Diagnostykę połączenia w NectarLink na komputerze.</string>
     <string name="pair_failed_not_pairing">Drugie urządzenie nie jest gotowe do parowania. Otwórz na nim ekran parowania i spróbuj ponownie.</string>
     <string name="pair_failed_other">To nie jest kod parowania NectarLink lub wystąpił błąd.</string>
     <string name="your_pc">Twój komputer</string>
@@ -526,6 +526,22 @@
     <string name="pc_mirror_mode_mouse_desc">Sterowanie: kursor myszy. Dotknij, aby klikać bezpośrednio w miejscu dotyku</string>
     <string name="pc_mirror_mouse_hint">Przeciągnij, aby przesunąć kursor. Dotknij, aby kliknąć, przytrzymaj i przeciągnij, aby zaznaczyć, dwoma palcami przewijaj lub powiększaj.</string>
     <string name="pc_mirror_left_click">Kliknięcie lewym przyciskiem</string>
+    <string name="screen_controls_edit">Dostosuj sterowanie ekranem</string>
+    <string name="screen_controls_normal">Zwykły</string>
+    <string name="screen_controls_actions">Elementy sterowania</string>
+    <string name="screen_controls_left">Lewy panel</string>
+    <string name="screen_controls_right">Prawy panel</string>
+    <string name="screen_controls_add">Dodaj akcję</string>
+    <string name="screen_controls_move_left">Przenieś do lewego panelu</string>
+    <string name="screen_controls_move_right">Przenieś do prawego panelu</string>
+    <string name="screen_controls_touchpad">Pokaż touchpad</string>
+    <string name="screen_controls_reset">Przywróć ustawienia domyślne</string>
+    <string name="screen_controls_builtin">Wbudowana akcja</string>
+    <string name="screen_controls_input_mode">Dotyk / Mysz</string>
+    <string name="screen_controls_monitor">Przełącz monitor</string>
+    <string name="screen_controls_quality">Jakość transmisji</string>
+    <string name="screen_controls_missing_tile">Kafelek w Deck jest niedostępny</string>
+    <string name="screen_controls_update_deck">Zaktualizuj NectarLink na komputerze, aby dodać wcześniej utworzone kafelki w Deck.</string>
 
     <!-- Voice recorder to PC -->
     <string name="action_record_pc">Nagrywaj</string>
@@ -935,6 +951,7 @@
 
     <!-- Send queue -->
     <string name="send_queue_title_count">Oczekujące na wysłanie · %1$d</string>
+    <string name="send_queue_resend">Wyślij ponownie</string>
     <string name="send_queue_cancel_all">Anuluj wszystko</string>
     <string name="send_queue_clear">Wyczyść</string>
     <string name="send_queue_waiting_for">Oczekiwanie na %1$s</string>
@@ -1514,6 +1531,8 @@
     <string name="update_done_text">Dotknij, aby otworzyć. Komputery połączą się ponownie automatycznie.</string>
     <string name="update_auto_title">Instaluj aktualizacje automatycznie</string>
     <string name="update_auto_text">Nowe wersje z GitHub są instalowane w tle.</string>
+    <string name="update_check_auto_title">Sprawdzaj aktualizacje automatycznie</string>
+    <string name="update_check_auto_text">Szuka nowej wersji na GitHubie raz dziennie, a na kanale Nightly co sześć godzin.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Kanał aktualizacji</string>
@@ -1706,7 +1725,7 @@
     <string name="crash_card_sent">Dzięki, raport o awarii został wysłany</string>
     <string name="crash_card_title">NectarLink niespodziewanie się zamknął</string>
     <string name="crash_card_failed">Nie udało się wysłać raportu o awarii. Użyj opcji Najpierw zobacz, aby wysłać go inaczej.</string>
-    <string name="crash_card_body">Raport o awarii pomaga ją naprawić. Mówi, gdzie w NectarLink do niej doszło i jakich wersji używasz, nic osobistego.</string>
+    <string name="crash_card_body">Raport o awarii pomaga ją naprawić. Staje się publicznym zgłoszeniem na GitHubie i zawiera miejsce w NectarLink, w którym do niej doszło, wersje, systemy i modele twoich urządzeń, wyniki ich sprawdzeń oraz to, jak działały funkcje.</string>
     <string name="crash_card_look">Najpierw zobacz</string>
     <string name="crash_card_off">Nie pytaj o awarie</string>
     <string name="crash_card_fixed">Ta awaria jest naprawiona w NectarLink %1$s. Zaktualizuj, aby dostać poprawkę.</string>

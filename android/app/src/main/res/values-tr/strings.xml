@@ -24,7 +24,7 @@
     <string name="pair_failed_rejected">Kodlar eşleşmedi, bu yüzden hiçbir şey eşleştirilmedi.</string>
     <string name="pair_failed_declined">Eşleştirme cihazlardan birinde reddedildi.</string>
     <string name="pair_failed_expired">Kodun süresi doldu. Bilgisayarınızda yeni bir kod gösterin.</string>
-    <string name="pair_failed_unreachable">Bilgisayara ulaşılamadı. İkisinin de aynı ağda olduğundan emin olun.</string>
+    <string name="pair_failed_unreachable">Bilgisayara ulaşılamadı. İkisinin de aynı ağda olduğundan emin olun. Bilgisayar bu telefonu hiç göstermiyorsa bilgisayardaki NectarLink\'te Bağlantı Doktoru\'nu açın.</string>
     <string name="pair_failed_not_pairing">Diğer cihaz eşleşmeye hazır değil. Onun eşleştirme ekranını açın ve yeniden deneyin.</string>
     <string name="pair_failed_other">Bu bir NectarLink eşleştirme kodu değil veya bir sorun oluştu.</string>
     <string name="your_pc">bilgisayarınız</string>
@@ -516,6 +516,22 @@
     <string name="pc_mirror_mode_mouse_desc">Kontrol: fare işaretçisi. Tıkladığınız yere doğrudan dokunmak için dokunun</string>
     <string name="pc_mirror_mouse_hint">İşaretçiyi taşımak için sürükleyin. Tıklamak için dokunun, seçmek için basılı tutup sürükleyin, kaydırmak veya yakınlaştırmak için iki parmak kullanın.</string>
     <string name="pc_mirror_left_click">Sol tık</string>
+    <string name="screen_controls_edit">Ekran kontrollerini özelleştir</string>
+    <string name="screen_controls_normal">Normal</string>
+    <string name="screen_controls_actions">Kontroller</string>
+    <string name="screen_controls_left">Sol panel</string>
+    <string name="screen_controls_right">Sağ panel</string>
+    <string name="screen_controls_add">Eylem ekle</string>
+    <string name="screen_controls_move_left">Sol panele taşı</string>
+    <string name="screen_controls_move_right">Sağ panele taşı</string>
+    <string name="screen_controls_touchpad">Dokunmatik yüzeyi göster</string>
+    <string name="screen_controls_reset">Varsayılanları geri yükle</string>
+    <string name="screen_controls_builtin">Yerleşik eylem</string>
+    <string name="screen_controls_input_mode">Dokunma / Fare</string>
+    <string name="screen_controls_monitor">Monitörü değiştir</string>
+    <string name="screen_controls_quality">Yayın kalitesi</string>
+    <string name="screen_controls_missing_tile">Deck kutucuğu kullanılamıyor</string>
+    <string name="screen_controls_update_deck">Önceden oluşturulan Deck kutucuklarını eklemek için bilgisayardaki NectarLink uygulamasını güncelleyin.</string>
 
     <!-- Voice recorder to PC -->
     <string name="action_record_pc">Kaydet</string>
@@ -921,6 +937,7 @@
 
     <!-- Send queue -->
     <string name="send_queue_title_count">Gönderilmeyi bekliyor · %1$d</string>
+    <string name="send_queue_resend">Yeniden gönder</string>
     <string name="send_queue_cancel_all">Tümünü iptal et</string>
     <string name="send_queue_clear">Temizle</string>
     <string name="send_queue_waiting_for">%1$s bekleniyor</string>
@@ -1500,6 +1517,8 @@
     <string name="update_done_text">Açmak için dokunun. Bilgisayarlarınız kendiliğinden yeniden bağlanır.</string>
     <string name="update_auto_title">Güncellemeleri otomatik kur</string>
     <string name="update_auto_text">GitHub\'daki yeni sürümler arka planda kurulur.</string>
+    <string name="update_check_auto_title">Güncellemeleri otomatik denetle</string>
+    <string name="update_check_auto_text">GitHub\'da günde bir kez, Nightly\'de altı saatte bir yeni sürüm arar.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Güncelleme kanalı</string>
@@ -1691,7 +1710,7 @@
     <string name="crash_card_sent">Teşekkürler, çökme raporu gönderildi</string>
     <string name="crash_card_title">NectarLink beklenmedik şekilde kapandı</string>
     <string name="crash_card_failed">Çökme raporu gönderilemedi. Başka bir yolla göndermek için Önce bak\'ı kullan.</string>
-    <string name="crash_card_body">Çökme raporu sorunu düzeltmeye yardım eder. NectarLink\'in neresinde olduğunu ve hangi sürümleri kullandığını söyler, kişisel bir şey içermez.</string>
+    <string name="crash_card_body">Çökme raporu sorunu düzeltmeye yardım eder. GitHub\'da herkese açık bir issue olur; NectarLink\'in neresinde olduğunu, cihazlarının sürümlerini, sistemlerini ve modellerini, denetimlerinin sonuçlarını ve özelliklerin nasıl çalıştığını içerir.</string>
     <string name="crash_card_look">Önce bak</string>
     <string name="crash_card_off">Çökmeler hakkında sorma</string>
     <string name="crash_card_fixed">Bu çökme NectarLink %1$s sürümünde düzeltildi. Düzeltmeyi almak için güncelle.</string>

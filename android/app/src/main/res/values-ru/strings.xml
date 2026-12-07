@@ -22,7 +22,7 @@
     <string name="pair_failed_rejected">Коды не совпали, поэтому ничего не связано.</string>
     <string name="pair_failed_declined">Связывание отклонено на одном из устройств.</string>
     <string name="pair_failed_expired">Срок действия кода истёк. Покажите новый на ПК.</string>
-    <string name="pair_failed_unreachable">Не удалось связаться с ПК. Убедитесь, что оба устройства в одной сети.</string>
+    <string name="pair_failed_unreachable">Не удалось связаться с ПК. Убедитесь, что оба устройства в одной сети. Если ПК так и не показывает этот телефон, откройте «Диагностику подключения» в NectarLink на ПК.</string>
     <string name="pair_failed_not_pairing">Другое устройство не готово к сопряжению. Откройте на нём экран сопряжения и попробуйте снова.</string>
     <string name="pair_failed_other">Это не код связи NectarLink, или что-то пошло не так.</string>
     <string name="your_pc">ваш ПК</string>
@@ -513,6 +513,22 @@
     <string name="pc_mirror_mode_mouse_desc">Управление: указатель мыши. Нажмите, чтобы нажимать прямо по экрану</string>
     <string name="pc_mirror_mouse_hint">Проведите, чтобы переместить указатель. Коснитесь для щелчка, удерживайте и ведите для выделения, двумя пальцами прокручивайте или масштабируйте.</string>
     <string name="pc_mirror_left_click">Левый щелчок</string>
+    <string name="screen_controls_edit">Настройка экрана</string>
+    <string name="screen_controls_normal">Обычный</string>
+    <string name="screen_controls_actions">Элементы управления</string>
+    <string name="screen_controls_left">Левая панель</string>
+    <string name="screen_controls_right">Правая панель</string>
+    <string name="screen_controls_add">Добавить действие</string>
+    <string name="screen_controls_move_left">Переместить в левую панель</string>
+    <string name="screen_controls_move_right">Переместить в правую панель</string>
+    <string name="screen_controls_touchpad">Показывать тачпад</string>
+    <string name="screen_controls_reset">Восстановить по умолчанию</string>
+    <string name="screen_controls_builtin">Встроенное действие</string>
+    <string name="screen_controls_input_mode">Касание / Мышь</string>
+    <string name="screen_controls_monitor">Переключить монитор</string>
+    <string name="screen_controls_quality">Качество трансляции</string>
+    <string name="screen_controls_missing_tile">Плитка Deck недоступна</string>
+    <string name="screen_controls_update_deck">Обновите NectarLink на ПК, чтобы добавить ранее созданные плитки Deck.</string>
     <string name="action_record_pc">Запись</string>
     <string name="channel_recorder">Диктофон</string>
     <string name="channel_mic">Микрофон для ПК</string>
@@ -875,6 +891,7 @@
     <string name="clipboard_preview_reveal">Показать</string>
     <string name="clipboard_preview_hide">Скрыть</string>
     <string name="send_queue_title_count">Ожидает отправки · %1$d</string>
+    <string name="send_queue_resend">Отправить снова</string>
     <string name="send_queue_cancel_all">Отменить все</string>
     <string name="send_queue_clear">Очистить</string>
     <string name="send_queue_waiting_for">Ожидание %1$s</string>
@@ -1377,6 +1394,8 @@
     <string name="update_done_text">Нажмите, чтобы открыть. ПК переподключатся сами.</string>
     <string name="update_auto_title">Устанавливать обновления автоматически</string>
     <string name="update_auto_text">Новые версии с GitHub устанавливаются в фоне.</string>
+    <string name="update_check_auto_title">Проверять обновления автоматически</string>
+    <string name="update_check_auto_text">Ищет новую версию на GitHub раз в день, а на канале Nightly каждые шесть часов.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Канал обновлений</string>
@@ -1564,7 +1583,7 @@
     <string name="crash_card_sent">Спасибо, отчёт о сбое отправлен</string>
     <string name="crash_card_title">NectarLink неожиданно закрылся</string>
     <string name="crash_card_failed">Не удалось отправить отчёт о сбое. Нажмите «Сначала посмотреть», чтобы отправить его иначе.</string>
-    <string name="crash_card_body">Отчёт о сбое помогает его исправить. В нём только то, где в NectarLink произошёл сбой и какие версии вы используете, ничего личного.</string>
+    <string name="crash_card_body">Отчёт о сбое помогает его исправить. Он публикуется как открытый issue на GitHub: где в NectarLink произошёл сбой, версии, системы и модели ваших устройств, результаты их проверок и как работали функции.</string>
     <string name="crash_card_look">Сначала посмотреть</string>
     <string name="crash_card_off">Не спрашивать о сбоях</string>
     <string name="crash_card_fixed">Этот сбой исправлен в NectarLink %1$s. Обновитесь, чтобы получить исправление.</string>

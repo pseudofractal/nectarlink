@@ -410,16 +410,14 @@ NativeWindow {
     // through before it's there reveals the bare desktop (a flash), so the
     // window turns translucent only once the backdrop is in place, and opaque again
     // before it is removed.
-    // Hive keeps its own fixed colors, so it never shows the wallpaper through.
-    // Windows 10 has no backdrop: the window stays opaque there.
-    // Fluent shows the backdrop picked for it (Mica unless changed), as WinUI apps do.
+    // Which themes want it is Theme.backdropWanted. Windows 10 has no
+    // backdrop: the window stays opaque there.
     readonly property bool wantBackdrop: Qt.platform.os === "windows" && systemBackdropSupported
-        && (Theme.fluent ? Preferences.fluentBackdrop !== "none" : (Preferences.backdrop || Theme.glass))
-        && !Theme.amoled && !Theme.hive
+        && Theme.backdropWanted
     property bool micaApplied: false
     property bool micaVisible: false
     backdrop: micaApplied
-    acrylic: (Theme.glass || (Theme.fluent && Preferences.fluentBackdrop === "acrylic")) && !Theme.amoled
+    acrylic: Theme.glass || (Theme.fluent && Preferences.fluentBackdrop === "acrylic")
     micaAlt: Theme.fluent && Preferences.fluentBackdrop === "mica_alt"
     Timer {
         id: micaSettle
@@ -443,10 +441,6 @@ NativeWindow {
         }
     }
     onWantBackdropChanged: followBackdrop()
-    Connections {
-        target: Preferences
-        function onBackdropChanged() { window.followBackdrop() }
-    }
     Connections {
         target: window
         function onActiveChanged() {
@@ -495,12 +489,17 @@ NativeWindow {
     Rectangle {
         anchors.fill: parent
         // Fluent: the backdrop itself, as WinUI apps show it; its solid color without one.
-        color: window.micaVisible && !Theme.amoled
+        // Glass: airy optical wash over Desktop Acrylic so the sidebar and title bar feel
+        // like vibrant native glass, deepening cleanly in AMOLED mode.
+        color: window.micaVisible && (Theme.glass || !Theme.amoled)
             ? Qt.rgba(
                 window.windowSurface.r,
                 window.windowSurface.g,
                 window.windowSurface.b,
-                Theme.fluent ? 0 : (Theme.glass ? (Theme.dark ? 0.38 : 0.46) : (Theme.dark ? 0.76 : 0.84))
+                Theme.fluent ? 0
+                    : (Theme.glass ? (Theme.amoled ? 0.34 : (Theme.dark ? 0.22 : 0.30))
+                        : (Theme.graphite ? (Theme.dark ? 0.36 : 0.44)
+                            : (Theme.dark ? 0.48 : 0.56)))
             )
             : window.windowSurface
         Behavior on color { ColorAnimation { duration: Theme.fadeNormal } }
@@ -562,10 +561,19 @@ NativeWindow {
 
         // Fixed-resolution 256x256 ambient mesh + blur so window resizing never
         // reallocates full-window GPU blur FBOs on every pixel. Loaded only while
-        // the ambient backdrop shows, so other themes hold no blur buffers at all.
+        // the ambient backdrop shows and GPU rendering is active.
+        // When Windows 11 Desktop Acrylic is active behind the window, keep the
+        // mesh subtle so it tints the glass optically without fogging the live blur.
         Loader {
             anchors.fill: parent
-            active: artworkAmbient.visible
+            active: artworkAmbient.visible && !Theme.softwareRendering
+            opacity: window.micaVisible
+                ? (Theme.amoled ? 0.14 : (Theme.dark ? 0.22 : 0.18))
+                : (Theme.amoled ? 0.45 : 0.72)
+            Behavior on opacity {
+                enabled: !Theme.reduceMotion
+                NumberAnimation { duration: 360; easing.type: Easing.OutCubic }
+            }
             sourceComponent: Component {
                 Item {
                     anchors.fill: parent
@@ -638,13 +646,28 @@ NativeWindow {
                 Theme.surface.r,
                 Theme.surface.g,
                 Theme.surface.b,
-                Theme.glass ? (Theme.amoled ? 0.62 : (Theme.dark ? 0.22 : 0.28)) : (Theme.dark ? 0.60 : 0.66)
+                Theme.glass
+                    ? (window.micaVisible
+                        ? (Theme.amoled ? 0.20 : (Theme.dark ? 0.12 : 0.16))
+                        : (Theme.amoled ? 0.34 : (Theme.dark ? 0.24 : 0.28)))
+                    : (Theme.dark ? 0.60 : 0.66)
             )
             Behavior on color {
                 enabled: !Theme.reduceMotion
                 ColorAnimation { duration: 360; easing.type: Easing.OutCubic }
             }
         }
+    }
+
+    // Glass: a crisp 1 px overhead specular light catch along the top edge of the window.
+    Rectangle {
+        visible: Theme.glass
+        z: 40
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 1
+        color: Theme.dark ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.62)
     }
 
     // ---- Room for the rail and pages ----
@@ -1041,6 +1064,31 @@ NativeWindow {
             border.color: Theme.layerStroke
         }
 
+        // Glass: an elevated frosted content sheet separated from the airier
+        // vibrant rail and title bar by a crisp top-left specular bevel and dark keyline.
+        Rectangle {
+            visible: Theme.glass
+            x: -1
+            y: Theme.topBarHeight - 1
+            width: parent.width + 2
+            height: parent.height - Theme.topBarHeight + 2
+            topLeftRadius: 19
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.dark ? Qt.rgba(0, 0, 0, 0.30) : Qt.rgba(0, 0, 0, 0.08)
+        }
+        Rectangle {
+            visible: Theme.glass
+            x: 0
+            y: Theme.topBarHeight
+            width: parent.width + 1
+            height: parent.height - Theme.topBarHeight + 1
+            topLeftRadius: 18
+            color: "transparent"
+            border.width: 1
+            border.color: Theme.dark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.72)
+        }
+
         Item {
             id: topBar
             width: parent.width - captionButtons.width
@@ -1257,19 +1305,38 @@ NativeWindow {
             anchors.bottom: parent.bottom
             width: parent.width
             clip: true
-            topLeftRadius: 18
+            topLeftRadius: Theme.fluent ? 8 : 18
+            // Fluent: the WinUI layer behind this already draws layerFill + hairline over the backdrop.
             // Hive: lets the comb show faintly through, under opaque cards.
-            color: Theme.hive
-                ? Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.dark ? 0.50 : 0.58)
-                : Theme.amoled
-                ? "#07080C"
-                : (Theme.glass
-                    ? Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.dark ? 0.34 : 0.46)
-                    : (Theme.graphite
-                        ? Theme.surfaceContainerLow
-                        : Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.dark ? 0.56 : 0.68)))
+            color: Theme.fluent
+                ? "transparent"
+                : (Theme.hive
+                    ? Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.dark ? 0.50 : 0.58)
+                    : (Theme.glass
+                        ? Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.amoled ? 0.44 : (Theme.dark ? 0.40 : 0.54))
+                        : (Theme.amoled
+                            ? "#07080C"
+                            : (Theme.graphite
+                                ? (window.micaVisible
+                                    ? Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, Theme.dark ? 0.52 : 0.60)
+                                    : Theme.surfaceContainerLow)
+                                : Qt.rgba(Theme.surfaceContainerLow.r, Theme.surfaceContainerLow.g, Theme.surfaceContainerLow.b, window.micaVisible ? (Theme.dark ? 0.44 : 0.52) : (Theme.dark ? 0.56 : 0.68))))))
             Behavior on color { ColorAnimation { duration: Theme.fadeNormal } }
             border.width: 0
+
+            // Glass: gentle overhead reflection across the top edge of the frosted content sheet.
+            Rectangle {
+                visible: Theme.glass
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 36
+                topLeftRadius: pages.topLeftRadius
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, Theme.dark ? 0.05 : 0.24) }
+                    GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.0) }
+                }
+            }
 
             DevicePillBar {
                 id: devicePillBar

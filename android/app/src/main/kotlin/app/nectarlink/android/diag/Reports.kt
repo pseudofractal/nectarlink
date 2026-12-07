@@ -11,6 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import app.nectarlink.android.BuildConfig
 import app.nectarlink.android.core.Device
+import app.nectarlink.android.core.LocalNetwork
 import app.nectarlink.android.elevated.Elevated
 import app.nectarlink.android.mirror.InputService
 import app.nectarlink.core.Link
@@ -63,10 +64,11 @@ object Reports {
         val checks = buildList {
             add(pair("notification_access", onOff(NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName))))
             add(pair("battery_unrestricted", onOff(power?.isIgnoringBatteryOptimizations(context.packageName) == true)))
-            if (Build.VERSION.SDK_INT >= 33) {
-                add(pair("post_notifications", granted(context, Manifest.permission.POST_NOTIFICATIONS)))
-                add(pair("nearby_wifi", granted(context, Manifest.permission.NEARBY_WIFI_DEVICES)))
+            for ((name, permission) in permissionChecks(Build.VERSION.SDK_INT)) {
+                add(pair(name, granted(context, permission)))
             }
+            // Android 17: without it no PC on the network can be reached (#1204).
+            if (LocalNetwork.needed()) add(pair("local_network", granted(context, LocalNetwork.PERMISSION)))
             add(pair("background_kills", Crashes.backgroundKills(context).toString()))
             // How the PC's taps reach the phone: without either, a mirror only shows the
             // screen, and most "it takes no clicks" reports turn on this (#696).
@@ -97,6 +99,15 @@ object Reports {
             extra = extra,
             checks = checks,
         )
+    }
+
+    /**
+     * The runtime permissions a report says are granted or not on Android [sdk], by check
+     * name. Only ones the app declares: Android never grants one it doesn't, so a check
+     * of it would say "denied" on every phone.
+     */
+    internal fun permissionChecks(sdk: Int): List<Pair<String, String>> = buildList {
+        if (sdk >= 33) add("post_notifications" to Manifest.permission.POST_NOTIFICATIONS)
     }
 
     /** A paired PC as far as the phone knows it: what it shared when pairing. */

@@ -167,7 +167,7 @@
     <string name="crash_card_sent">Terima kasih, laporan crash telah dikirim</string>
     <string name="crash_card_title">NectarLink tertutup secara tak terduga</string>
     <string name="crash_card_failed">Laporan crash tidak dapat dikirim. Gunakan Lihat dulu untuk mengirimnya dengan cara lain.</string>
-    <string name="crash_card_body">Laporan crash membantu memperbaikinya. Isinya menyebut di bagian mana NectarLink terjadi masalah dan versi yang Anda pakai, tanpa data pribadi.</string>
+    <string name="crash_card_body">Laporan crash membantu memperbaikinya. Laporan ini menjadi issue publik di GitHub, berisi bagian NectarLink tempat masalah terjadi, versi, sistem, dan model perangkat Anda, hasil pemeriksaannya, dan kinerja fitur belakangan ini.</string>
     <string name="crash_card_look">Lihat dulu</string>
     <string name="crash_card_off">Jangan tanya soal crash</string>
     <string name="crash_card_fixed">Crash ini diperbaiki di NectarLink %1$s. Perbarui untuk mendapatkan perbaikannya.</string>
@@ -296,6 +296,8 @@
     <string name="update_done_text">Ketuk untuk membukanya. PC Anda tersambung kembali dengan sendirinya.</string>
     <string name="update_auto_title">Instal pembaruan otomatis</string>
     <string name="update_auto_text">Versi baru dari GitHub diinstal di latar belakang.</string>
+    <string name="update_check_auto_title">Periksa pembaruan otomatis</string>
+    <string name="update_check_auto_text">Mencari versi baru di GitHub sekali sehari, atau setiap enam jam di Nightly.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Kanal pembaruan</string>
@@ -761,6 +763,22 @@
     <string name="pc_mirror_mode_mouse_desc">Kontrol: penunjuk mouse. Ketuk untuk langsung menyentuh tempat klik</string>
     <string name="pc_mirror_mouse_hint">Seret untuk menggerakkan penunjuk. Ketuk untuk klik, tahan lalu seret untuk memilih, dua jari untuk menggulir atau memperbesar.</string>
     <string name="pc_mirror_left_click">Klik kiri</string>
+    <string name="screen_controls_edit">Sesuaikan kontrol layar</string>
+    <string name="screen_controls_normal">Normal</string>
+    <string name="screen_controls_actions">Kontrol</string>
+    <string name="screen_controls_left">Panel kiri</string>
+    <string name="screen_controls_right">Panel kanan</string>
+    <string name="screen_controls_add">Tambah tindakan</string>
+    <string name="screen_controls_move_left">Pindahkan ke panel kiri</string>
+    <string name="screen_controls_move_right">Pindahkan ke panel kanan</string>
+    <string name="screen_controls_touchpad">Tampilkan touchpad</string>
+    <string name="screen_controls_reset">Pulihkan pengaturan bawaan</string>
+    <string name="screen_controls_builtin">Tindakan bawaan</string>
+    <string name="screen_controls_input_mode">Sentuh / Mouse</string>
+    <string name="screen_controls_monitor">Ganti monitor</string>
+    <string name="screen_controls_quality">Kualitas siaran</string>
+    <string name="screen_controls_missing_tile">Ubin Deck tidak tersedia</string>
+    <string name="screen_controls_update_deck">Perbarui NectarLink di PC untuk menambahkan ubin Deck yang dibuat sebelumnya.</string>
     <string name="pc_mirror_screen">Layar %1$d</string>
     <string name="pc_mirror_screen_desc">Menampilkan layar %1$d dari %2$d. Ketuk untuk layar berikutnya.</string>
 
@@ -1277,7 +1295,7 @@
     <string name="pair_failed_rejected">Kode tidak cocok, jadi tidak ada perangkat yang dipasangkan.</string>
     <string name="pair_failed_declined">Pemasangan ditolak di salah satu perangkat.</string>
     <string name="pair_failed_expired">Kode sudah kedaluwarsa. Tampilkan kode baru di PC Anda.</string>
-    <string name="pair_failed_unreachable">Tidak dapat menjangkau PC. Pastikan keduanya berada di jaringan yang sama.</string>
+    <string name="pair_failed_unreachable">Tidak dapat menjangkau PC. Pastikan keduanya berada di jaringan yang sama. Jika PC tidak pernah menampilkan ponsel ini, buka Connection Doctor di NectarLink pada PC.</string>
     <string name="pair_failed_not_pairing">Perangkat lain belum siap dipasangkan. Buka layar pemasangannya, lalu coba lagi.</string>
     <string name="pair_failed_other">Ini bukan kode pemasangan NectarLink, atau terjadi kesalahan.</string>
     <string name="your_pc">PC Anda</string>
@@ -1657,6 +1675,7 @@
 
     <!-- Send queue -->
     <string name="send_queue_title_count">Menunggu dikirim · %1$d</string>
+    <string name="send_queue_resend">Kirim ulang</string>
     <string name="send_queue_cancel_all">Batalkan semua</string>
     <string name="send_queue_clear">Bersihkan</string>
     <string name="send_queue_waiting_for">Menunggu %1$s</string>

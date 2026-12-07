@@ -265,10 +265,6 @@ Item {
     function openResult(result) {
         searchQuery = ""
         searchInput.text = ""
-        if (result.section === "quit") {
-            page.focusQuit()
-            return
-        }
         showSection(result.section, result.item)
     }
 
@@ -644,7 +640,7 @@ Item {
                             readonly property bool isHovered: railCol.hoveredCategoryId === modelData.id && navMouse.containsMouse
                             readonly property var status: page.statusOf(modelData.id)
                             readonly property bool needs: status.kind === "need"
-                            readonly property color fg: selected && !Theme.fluent
+                            readonly property color fg: selected && !Theme.fluent && !Theme.glass
                                 ? (Theme.graphite ? Theme.surface : Theme.secondaryContainerContent)
                                 : Theme.surfaceContent
                             width: railGroup.width
@@ -655,8 +651,22 @@ Item {
                             color: Theme.fluent
                                 ? (navMouse.pressed ? Theme.subtleFillTertiary : (selected || isHovered ? Theme.subtleFillSecondary : "transparent"))
                                 : selected
-                                ? (Theme.graphite ? Theme.surfaceContent : Theme.secondaryContainer)
-                                : (isHovered ? Qt.rgba(Theme.surfaceContent.r, Theme.surfaceContent.g, Theme.surfaceContent.b, Theme.dark ? 0.06 : 0.04) : "transparent")
+                                ? (Theme.graphite ? Theme.surfaceContent
+                                    : (Theme.glass
+                                        ? Qt.tint(Qt.rgba(1, 1, 1, Theme.dark ? 0.14 : 0.72), Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, Theme.dark ? 0.24 : 0.14))
+                                        : Theme.secondaryContainer))
+                                : (isHovered
+                                    ? (Theme.glass ? Qt.rgba(1, 1, 1, Theme.dark ? 0.08 : 0.36)
+                                        : Qt.rgba(Theme.surfaceContent.r, Theme.surfaceContent.g, Theme.surfaceContent.b, Theme.dark ? 0.06 : 0.04))
+                                    : "transparent")
+
+                            GlassRim {
+                                visible: Theme.glass && navItem.selected && width > 0 && height > 0
+                                radius: navItem.radius
+                                elevated: false
+                                strength: navItem.isHovered ? 1.25 : 1.0
+                                Behavior on strength { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.fadeFast; easing.type: Easing.OutCubic } }
+                            }
 
                             // Fluent: the accent pill of the selected item, as in WinUI's NavigationView.
                             Rectangle {
@@ -881,9 +891,10 @@ Item {
                     width: parent.width - (foldAllButton.visible && !searchRow.stacked ? foldAllButton.width + 8 : 0)
                     height: 40
                     radius: Theme.graphite ? Theme.radiusSm : height / 2
-                    color: Theme.graphite ? "transparent" : Theme.surfaceContainerHighest
+                    color: Theme.graphite ? "transparent"
+                        : (Theme.glass ? (Theme.dark ? Qt.rgba(0, 0, 0, 0.28) : Qt.rgba(1, 1, 1, 0.50)) : Theme.surfaceContainerHighest)
                     border.width: searchInput.activeFocus ? 2 : 1
-                    border.color: searchInput.activeFocus ? Theme.primary : Theme.outlineVariant
+                    border.color: searchInput.activeFocus ? Theme.primary : (Theme.glass ? Theme.cardBorder : Theme.outlineVariant)
                     StrokeIcon {
                         id: searchIconSettings
                         anchors.left: parent.left
@@ -1222,9 +1233,11 @@ Item {
                                 width: 200
                                 height: 32
                                 radius: Theme.radiusSm
-                                color: Theme.surfaceContainerHighest
+                                color: Theme.glass
+                                    ? (Theme.dark ? Qt.rgba(0, 0, 0, 0.28) : Qt.rgba(1, 1, 1, 0.50))
+                                    : Theme.surfaceContainerHighest
                                 border.width: ownNameInput.activeFocus ? 2 : 1
-                                border.color: ownNameInput.activeFocus ? Theme.primary : Theme.outlineVariant
+                                border.color: ownNameInput.activeFocus ? Theme.primary : (Theme.glass ? Theme.cardBorder : Theme.outlineVariant)
                                 TextInput {
                                     id: ownNameInput
                                     anchors.fill: parent
@@ -2293,15 +2306,14 @@ Item {
                     }
                 }
 
+                // One footer with both, like every other section (#1182).
                 RelatedLink {
                     text: qsTr("Clipboard history is in")
                     linkText: page.sectionTitle("storage")
                     onActivated: page.showSection("storage")
-                }
-                RelatedLink {
-                    text: qsTr("Copy received files is in")
-                    linkText: page.sectionTitle("files")
-                    onActivated: page.showSection("files")
+                    moreText: qsTr("Copy received files is in")
+                    moreLinkText: page.sectionTitle("files")
+                    onMoreActivated: page.showSection("files")
                 }
             }
 
@@ -2554,7 +2566,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             variant: "tonal"
                             size: "sm"
-                            enabled: !Webcam.addonBusy
+                            enabled: !Webcam.addonBusy && !Webcam.addonNeedsProgramFiles
                             text: qsTr("Set up")
                             onClicked: Webcam.setupAddon()
                         }
@@ -2580,6 +2592,8 @@ Item {
                             title: qsTr("Virtual camera add-on")
                             description: Webcam.addonRegistered
                                 ? qsTr("Registered for Zoom, Teams & Meet.")
+                                : Webcam.addonNeedsProgramFiles
+                                ? qsTr("Needs NectarLink in its default folder, Program Files. Reinstall it there to use this; your settings and pairings stay.")
                                 : qsTr("One-time setup (admin required) for Zoom, Teams & Meet.")
                             Row {
                                 spacing: 12
@@ -2606,7 +2620,7 @@ Item {
                                     anchors.verticalCenter: parent.verticalCenter
                                     variant: Webcam.addonRegistered ? "outline" : "tonal"
                                     size: "sm"
-                                    enabled: !Webcam.addonBusy
+                                    enabled: !Webcam.addonBusy && (Webcam.addonRegistered || !Webcam.addonNeedsProgramFiles)
                                     text: Webcam.addonRegistered ? qsTr("Remove") : qsTr("Set up")
                                     onClicked: Webcam.addonRegistered ? Webcam.removeAddon() : Webcam.setupAddon()
                                 }
@@ -3702,8 +3716,9 @@ Item {
                         Item {
                             id: appearanceBottomPair
                             readonly property bool showGraphiteAmoled: Theme.graphite && Theme.dark
-                            // Fluent picks its backdrop in the row above.
-                            readonly property bool showMica: Qt.platform.os === "windows" && !Theme.fluent
+                            // Fluent picks its backdrop in the row above, and Glass
+                            // always has its own, so the switch would say nothing true.
+                            readonly property bool showMica: Qt.platform.os === "windows" && Theme.micaSwitchShown
                                 && !!Window.window && Window.window.systemBackdropSupported === true
                             visible: !Theme.hive && (showMica || showGraphiteAmoled)
                             width: parent.width
@@ -3765,11 +3780,12 @@ Item {
                                 description: Qt.platform.os === "windows"
                                     ? qsTr("Tint window with desktop wallpaper.")
                                     : qsTr("Only on Windows 11.")
-                                opacity: Qt.platform.os === "windows" ? 1.0 : 0.5
+                                readonly property bool blockedByAmoled: Theme.amoled
+                                opacity: Qt.platform.os === "windows" && !blockedByAmoled ? 1.0 : 0.5
                                 Toggle {
                                     label: qsTr("Mica backdrop")
-                                    enabled: Qt.platform.os === "windows"
-                                    checked: Preferences.backdrop
+                                    enabled: Qt.platform.os === "windows" && !micaRow.blockedByAmoled
+                                    checked: Preferences.backdrop && !micaRow.blockedByAmoled
                                     onToggled: (on) => Preferences.backdrop = on
                                 }
                             }
@@ -4177,7 +4193,7 @@ Item {
                             ListRow {
                                 id: islandEdgeRow
                                 // Only the floating pill has a place on the screen.
-                                visible: !Qt.platform.pluginName.startsWith("wayland") && !page.islandInMenuBar
+                                visible: (!Qt.platform.pluginName.startsWith("wayland") || AppController.layerShellSupported) && !page.islandInMenuBar
                                 width: parent.width
                                 title: qsTr("Island edge")
                                 newKey: "island-edge"
@@ -4201,7 +4217,7 @@ Item {
                             // #472: so it doesn't sit over another app's own bar.
                             ListRow {
                                 id: islandPositionRow
-                                visible: !Qt.platform.pluginName.startsWith("wayland") && !page.islandInMenuBar
+                                visible: (!Qt.platform.pluginName.startsWith("wayland") || AppController.layerShellSupported) && !page.islandInMenuBar
                                 width: parent.width
                                 title: qsTr("Island position")
                                 description: qsTr("Where the pill sits along that edge.")

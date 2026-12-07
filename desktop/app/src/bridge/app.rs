@@ -134,6 +134,9 @@ pub mod qobject {
         #[qproperty(bool, wake_wired)]
         /// Running under the Niri compositor, where an idle Island still takes clicks.
         #[qproperty(bool, on_niri)]
+        /// Running on Wayland with wlr-layer-shell support compiled in, plugin
+        /// present, and `zwlr_layer_shell_v1` advertised by the compositor.
+        #[qproperty(bool, layer_shell_supported)]
         /// Selected navigation page and device index, kept in Rust across tray
         /// unloads so the window can be destroyed in the background.
         #[qproperty(QString, current_page)]
@@ -764,6 +767,7 @@ pub struct AppControllerRust {
     wake_state: QString,
     wake_wired: bool,
     on_niri: bool,
+    layer_shell_supported: bool,
     current_page: QString,
     current_device: i32,
     pending_dial: QString,
@@ -1224,6 +1228,23 @@ pub(crate) fn describe(error: &Error) -> String {
     }
 }
 
+/// Finds out whether this copy updates itself (on Linux, by asking the package
+/// managers), away from the GUI thread, and tells Settings.
+fn spawn_update_support_refresh(qt: CxxQtThread<qobject::AppController>) {
+    core_host::host().runtime.spawn_blocking(move || {
+        let can_update = crate::updater::can_update();
+        let note = crate::updater::external_update_note();
+        let _ = qt.queue(move |mut object| {
+            if *object.can_update() != can_update {
+                object.as_mut().set_can_update(can_update);
+            }
+            if let Some(note) = note {
+                object.as_mut().set_update_status(QString::from(&note));
+            }
+        });
+    });
+}
+
 fn spawn_data_retention_refresh(qt: CxxQtThread<qobject::AppController>) {
     core_host::host().runtime.spawn_blocking(move || {
         let summary = compute_data_retention_json();
@@ -1236,10 +1257,22 @@ fn spawn_data_retention_refresh(qt: CxxQtThread<qobject::AppController>) {
     });
 }
 
+fn layer_shell_available() -> bool {
+    #[cfg(all(target_os = "linux", linux_layer_shell))]
+    {
+        super::native::ffi::linux_layer_shell_ready() && crate::win::compositor_supports_layer_shell()
+    }
+    #[cfg(not(all(target_os = "linux", linux_layer_shell)))]
+    {
+        false
+    }
+}
+
 impl cxx_qt::Initialize for qobject::AppController {
     fn initialize(mut self: Pin<&mut Self>) {
         self.as_mut().set_version(QString::from(env!("CARGO_PKG_VERSION")));
         self.as_mut().set_on_niri(cfg!(target_os = "linux") && std::env::var_os("NIRI_SOCKET").is_some());
+        self.as_mut().set_layer_shell_supported(layer_shell_available());
         self.as_mut().set_notifications_paused(crate::notifications::paused());
         self.as_mut()
             .set_whats_new_pending(nectarlink_core::whats_new::pending(&crate::core_host::host().data_dir));
@@ -1251,10 +1284,17 @@ impl cxx_qt::Initialize for qobject::AppController {
                 cxx_qt::ConnectionType::QueuedConnection,
             )
             .release();
-        self.as_mut().set_can_update(crate::updater::can_update());
+        // On Linux, whether this copy updates itself takes a package manager
+        // query: until it's answered, off this thread, it's taken to update.
+        let can_update = crate::updater::can_update_known();
+        self.as_mut().set_can_update(can_update.unwrap_or(true));
         self.as_mut().set_can_install_unattended(crate::updater::can_install_unattended());
-        if let Some(note) = crate::updater::external_update_note() {
-            self.as_mut().set_update_status(QString::from(&note));
+        if can_update.is_some() {
+            if let Some(note) = crate::updater::external_update_note() {
+                self.as_mut().set_update_status(QString::from(&note));
+            }
+        } else {
+            spawn_update_support_refresh(self.qt_thread());
         }
         self.as_mut().set_update_checked_at(crate::updater::last_checked() as f64);
         // Nothing downloading yet (0 would show an empty bar).
@@ -1484,6 +1524,16 @@ fn on_media_tray_event(qt: &CxxQtThread<qobject::AppController>, event: crate::m
         other => other,
     };
     let Some(player) = crate::media::current_player() else { return };
+    // This PC's player plays or pauses by what its session says now, not
+    // what it last said (#1157).
+    let play_pause = matches!(
+        item,
+        Event::Click(TrayClickAction::PlayPause) | Event::Menu(crate::media_tray::MenuCommand::PlayPause)
+    );
+    if play_pause && player.device == crate::media::LOCAL_DEVICE {
+        crate::media::toggle_play_pause(player);
+        return;
+    }
     let now = NowPlaying::from_view(&player, None);
     let action = match item {
         Event::Click(click) => click_action(Some(&now), click),
@@ -3255,6 +3305,10 @@ impl qobject::AppController {
     }
 
     pub fn style_shelf_window(&self) {
+        #[cfg(target_os = "linux")]
+        if *self.layer_shell_supported() {
+            super::native::ffi::linux_attach_layer_shell_overlays();
+        }
         win::tray::apply_no_activate_style_by_title(&shelf_title());
         win::tray::apply_no_activate_style_by_title(&crate::i18n::translate("IslandWindow", "Nectar Island"));
     }

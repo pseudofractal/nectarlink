@@ -242,8 +242,9 @@ pub trait Platform: Send + Sync + 'static {
         Err(crate::unlock::FromPhoneRefusal::NotReady)
     }
 
-    /// Lock or sleep this PC (a paired phone asked). Runs after the phone
-    /// got its answer. `Err` holds a reason for logs.
+    /// Lock or sleep this PC (a paired phone asked). A lock runs before the
+    /// phone gets its answer, which says whether it worked; the others run
+    /// after it. `Err` holds a reason for logs.
     fn power(&self, _action: crate::actions::PowerAction) -> Result<(), String> {
         Err("this device doesn't lock or sleep on request".into())
     }
@@ -383,6 +384,13 @@ pub trait Platform: Send + Sync + 'static {
     /// `mirror.virtual_display` for app windows). Must return quickly.
     fn mirror_input(&self, _peer: &nectarlink_protocol::DeviceId, _session: u32, _input: crate::MirrorInput) {
     }
+
+    /// The stylus of a phone viewing this PC's screen, as a pen tablet
+    /// (checked: this PC offers `mirror.pen`, shares its screen with that
+    /// phone and takes its input). `samples` are the ones not had before,
+    /// oldest first, and none when the phone only repeated itself to say the
+    /// pen is still where it was. Runs for every pen datagram: must not block.
+    fn mirror_pen(&self, _peer: &nectarlink_protocol::DeviceId, _samples: &[crate::PenSample]) {}
 
     /// The PC's mouse came over the edge of its screen to this phone
     /// (`pointer.enter`), at `edge`, `y` of the way down: show a pointer of
@@ -879,6 +887,13 @@ pub trait Platform: Send + Sync + 'static {
 
     /// The other side stopped the call's sound (`call.audio.stop`).
     fn call_audio_stop_requested(&self, _peer: &nectarlink_protocol::DeviceId) {}
+
+    /// The phone stopped carrying the call's sound by itself while the call
+    /// went on (`call.audio.stop` with reason `lost`): its system stopped
+    /// letting it reach the sound. The sound is back on the phone; a PC says so.
+    fn call_audio_lost(&self, peer: &nectarlink_protocol::DeviceId) {
+        self.call_audio_stop_requested(peer);
+    }
 
     /// The PC stopped using this phone's webcam: stop streaming.
     fn webcam_stop_requested(&self, _peer: &nectarlink_protocol::DeviceId) {}

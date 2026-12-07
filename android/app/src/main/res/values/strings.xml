@@ -29,7 +29,7 @@
     <string name="pair_failed_rejected">The codes didn\'t match, so nothing was paired.</string>
     <string name="pair_failed_declined">Pairing was declined on one of the devices.</string>
     <string name="pair_failed_expired">The code expired. Show a new one on your PC.</string>
-    <string name="pair_failed_unreachable">Couldn\'t reach the PC. Make sure both are on the same network.</string>
+    <string name="pair_failed_unreachable">Couldn\'t reach the PC. Make sure both are on the same network. If the PC never shows this phone, open Connection Doctor in NectarLink on the PC.</string>
     <string name="pair_failed_not_pairing">The other device isn\'t ready to pair. Open its pairing screen, then try again.</string>
     <string name="pair_failed_other">That isn\'t a NectarLink pairing code, or something went wrong.</string>
     <string name="your_pc">your PC</string>
@@ -523,6 +523,22 @@
     <string name="pc_mirror_mode_mouse_desc">Control: mouse pointer. Tap to touch where you click</string>
     <string name="pc_mirror_mouse_hint">Drag to move the pointer. Tap to click, hold then drag to select, two fingers to scroll or zoom.</string>
     <string name="pc_mirror_left_click">Left click</string>
+    <string name="screen_controls_edit">Customize screen controls</string>
+    <string name="screen_controls_normal">Normal</string>
+    <string name="screen_controls_actions">Controls</string>
+    <string name="screen_controls_left">Left panel</string>
+    <string name="screen_controls_right">Right panel</string>
+    <string name="screen_controls_add">Add action</string>
+    <string name="screen_controls_move_left">Move to left panel</string>
+    <string name="screen_controls_move_right">Move to right panel</string>
+    <string name="screen_controls_touchpad">Show touchpad</string>
+    <string name="screen_controls_reset">Restore defaults</string>
+    <string name="screen_controls_builtin">Built-in action</string>
+    <string name="screen_controls_input_mode">Touch / Mouse</string>
+    <string name="screen_controls_monitor">Switch monitor</string>
+    <string name="screen_controls_quality">Stream quality</string>
+    <string name="screen_controls_missing_tile">Deck tile unavailable</string>
+    <string name="screen_controls_update_deck">Update NectarLink on the PC to add older Deck tiles.</string>
 
     <!-- Voice recorder to PC -->
     <string name="action_record_pc">Record</string>
@@ -936,6 +952,7 @@
     <string name="send_queue_failed_reason">Failed · %1$s</string>
     <string name="send_queue_expired_reason">Expired · %1$s</string>
     <string name="send_queue_retry">Retry</string>
+    <string name="send_queue_resend">Resend</string>
     <string name="send_queue_dismiss">Dismiss</string>
     <string name="send_queue_offline_toast">%1$s is offline. Will send when it\'s back.</string>
     <string name="send_queue_undo">Undo</string>
@@ -1508,6 +1525,8 @@
     <string name="update_done_text">Tap to open it. Your PCs reconnect on their own.</string>
     <string name="update_auto_title">Install updates automatically</string>
     <string name="update_auto_text">New versions from GitHub install in the background.</string>
+    <string name="update_check_auto_title">Check for updates automatically</string>
+    <string name="update_check_auto_text">Looks for a new version on GitHub once a day, or every six hours on Nightly.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Update channel</string>
@@ -1698,7 +1717,7 @@
     <string name="crash_card_sent">Thanks, the crash report is sent</string>
     <string name="crash_card_title">NectarLink closed unexpectedly</string>
     <string name="crash_card_failed">The crash report couldn\'t be sent. Use Look first to send it another way.</string>
-    <string name="crash_card_body">A crash report helps fix it. It says where in NectarLink it happened and which versions you run, nothing personal.</string>
+    <string name="crash_card_body">A crash report helps fix it. It becomes a public issue on GitHub, with where in NectarLink it happened, your devices\' versions, systems and models, their checks and how features have been doing.</string>
     <string name="crash_card_look">Look first</string>
     <string name="crash_card_off">Don\'t ask about crashes</string>
     <string name="crash_card_fixed">This crash is fixed in NectarLink %1$s. Update to get the fix.</string>

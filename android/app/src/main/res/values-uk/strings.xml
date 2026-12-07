@@ -24,7 +24,7 @@
     <string name="pair_failed_rejected">Коди не збіглися, тому нічого не спарено.</string>
     <string name="pair_failed_declined">Спарювання відхилено на одному з пристроїв.</string>
     <string name="pair_failed_expired">Термін дії коду минув. Покажіть новий на ПК.</string>
-    <string name="pair_failed_unreachable">Не вдалося зв\'язатися з ПК. Переконайтеся, що обидва пристрої в одній мережі.</string>
+    <string name="pair_failed_unreachable">Не вдалося зв\'язатися з ПК. Переконайтеся, що обидва пристрої в одній мережі. Якщо ПК так і не показує цей телефон, відкрийте «Діагностику з\'єднання» в NectarLink на ПК.</string>
     <string name="pair_failed_not_pairing">Інший пристрій не готовий до спарювання. Відкрийте на ньому екран спарювання й спробуйте ще раз.</string>
     <string name="pair_failed_other">Це не код спарювання NectarLink, або щось пішло не так.</string>
     <string name="your_pc">ваш ПК</string>
@@ -526,6 +526,22 @@
     <string name="pc_mirror_mode_mouse_desc">Керування: вказівник миші. Натисніть, щоб торкатися прямо по екрану</string>
     <string name="pc_mirror_mouse_hint">Проведіть, щоб рухати вказівник. Торкніться для клацання, утримуйте та ведіть для виділення, двома пальцями прокручуйте або масштабуйте.</string>
     <string name="pc_mirror_left_click">Ліва кнопка</string>
+    <string name="screen_controls_edit">Налаштування екрана</string>
+    <string name="screen_controls_normal">Звичайний</string>
+    <string name="screen_controls_actions">Елементи керування</string>
+    <string name="screen_controls_left">Ліва панель</string>
+    <string name="screen_controls_right">Права панель</string>
+    <string name="screen_controls_add">Додати дію</string>
+    <string name="screen_controls_move_left">Перемістити на ліву панель</string>
+    <string name="screen_controls_move_right">Перемістити на праву панель</string>
+    <string name="screen_controls_touchpad">Показувати тачпад</string>
+    <string name="screen_controls_reset">Відновити типові налаштування</string>
+    <string name="screen_controls_builtin">Вбудована дія</string>
+    <string name="screen_controls_input_mode">Дотик / Миша</string>
+    <string name="screen_controls_monitor">Перемкнути монітор</string>
+    <string name="screen_controls_quality">Якість трансляції</string>
+    <string name="screen_controls_missing_tile">Плитка Deck недоступна</string>
+    <string name="screen_controls_update_deck">Оновіть NectarLink на ПК, щоб додати раніше створені плитки Deck.</string>
 
     <!-- Voice recorder to PC -->
     <string name="action_record_pc">Запис</string>
@@ -935,6 +951,7 @@
 
     <!-- Send queue -->
     <string name="send_queue_title_count">Очікує надсилання · %1$d</string>
+    <string name="send_queue_resend">Надіслати знову</string>
     <string name="send_queue_cancel_all">Скасувати все</string>
     <string name="send_queue_clear">Очистити</string>
     <string name="send_queue_waiting_for">Чекаємо на %1$s</string>
@@ -1514,6 +1531,8 @@
     <string name="update_done_text">Натисніть, щоб відкрити. ПК перепідключаться самі.</string>
     <string name="update_auto_title">Встановлювати оновлення автоматично</string>
     <string name="update_auto_text">Нові версії з GitHub встановлюються у фоні.</string>
+    <string name="update_check_auto_title">Перевіряти оновлення автоматично</string>
+    <string name="update_check_auto_text">Шукає нову версію на GitHub раз на день, а на каналі Nightly кожні шість годин.</string>
     <string name="update_nightly">Nightly %1$d</string>
     <string name="update_nightly_named">Nightly %1$d (%2$s)</string>
     <string name="update_channel_title">Канал оновлень</string>
@@ -1704,7 +1723,7 @@
     <string name="crash_card_sent">Дякуємо, звіт про збій надіслано</string>
     <string name="crash_card_title">NectarLink несподівано закрився</string>
     <string name="crash_card_failed">Не вдалося надіслати звіт про збій. Натисніть «Спершу переглянути», щоб надіслати його іншим способом.</string>
-    <string name="crash_card_body">Звіт про збій допоможе його виправити. У ньому лише місце в NectarLink, де стався збій, і версії, якими ви користуєтеся, нічого особистого.</string>
+    <string name="crash_card_body">Звіт про збій допоможе його виправити. Він стає публічним issue на GitHub: місце в NectarLink, де стався збій, версії, системи й моделі ваших пристроїв, результати їхніх перевірок і те, як працювали функції.</string>
     <string name="crash_card_look">Спершу переглянути</string>
     <string name="crash_card_off">Не питати про збої</string>
     <string name="crash_card_fixed">Цей збій виправлено в NectarLink %1$s. Оновіться, щоб отримати виправлення.</string>

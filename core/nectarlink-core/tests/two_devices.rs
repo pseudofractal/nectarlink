@@ -66,6 +66,8 @@ struct RecordingPlatform {
     images: Mutex<Vec<(String, Vec<u8>)>>,
     media: Mutex<Vec<(String, MediaAction, Option<u64>)>>,
     power: Mutex<Vec<PowerAction>>,
+    /// Makes locking fail, as when Windows doesn't lock.
+    lock_fails: std::sync::atomic::AtomicBool,
     links: Mutex<Vec<String>>,
     calls: Mutex<Vec<(String, nectarlink_core::CallCommand)>>,
     dialed: Mutex<Vec<String>>,
@@ -78,6 +80,9 @@ struct RecordingPlatform {
     delete_refused: std::sync::atomic::AtomicBool,
     mirror_asks: Mutex<Vec<String>>,
     mirror_reject: std::sync::atomic::AtomicBool,
+    /// The new pen samples a phone sent, and how often it only repeated itself.
+    pen: Mutex<Vec<nectarlink_core::PenSample>>,
+    pen_repeats: std::sync::atomic::AtomicUsize,
     /// Says no computer can be reaching it through adb.
     adb_off: std::sync::atomic::AtomicBool,
     watch_offers: Mutex<Vec<String>>,
@@ -195,6 +200,9 @@ impl Platform for RecordingPlatform {
         Ok(())
     }
     fn power(&self, action: PowerAction) -> Result<(), String> {
+        if action == PowerAction::Lock && self.lock_fails.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("Windows didn't lock".into());
+        }
         self.power.lock().unwrap().push(action);
         Ok(())
     }
@@ -306,6 +314,12 @@ impl Platform for RecordingPlatform {
     ) {
         self.mirror_asks.lock().unwrap().push(format!("{input:?} on {session}"));
     }
+    fn mirror_pen(&self, _peer: &nectarlink_core::DeviceId, samples: &[nectarlink_core::PenSample]) {
+        if samples.is_empty() {
+            self.pen_repeats.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        self.pen.lock().unwrap().extend_from_slice(samples);
+    }
     fn mic_sink(&self, _peer: &nectarlink_core::DeviceId) -> Option<Arc<dyn nectarlink_core::MicSink>> {
         Some(self.mic.clone())
     }
@@ -334,6 +348,9 @@ impl Platform for RecordingPlatform {
     }
     fn call_audio_stop_requested(&self, _peer: &nectarlink_core::DeviceId) {
         self.call_audio_asks.lock().unwrap().push("stop".into());
+    }
+    fn call_audio_lost(&self, _peer: &nectarlink_core::DeviceId) {
+        self.call_audio_asks.lock().unwrap().push("lost".into());
     }
     fn webcam_sink(&self, _peer: &nectarlink_core::DeviceId) -> Option<Arc<dyn nectarlink_core::WebcamSink>> {
         self.webcam_asks.lock().unwrap().push("sink".into());
@@ -3068,6 +3085,13 @@ async fn phones_lock_pcs_and_links_open_on_either_side() {
     let phone_power = pc.node.pc_power(phone_id, PowerAction::Lock).await;
     assert!(matches!(phone_power, Err(Error::Unsupported)), "{phone_power:?}");
 
+    // A lock the PC couldn't do is an error on the phone, not "locked" (#1160).
+    pc.platform.lock_fails.store(true, std::sync::atomic::Ordering::SeqCst);
+    let failed = with_timeout("failed lock", phone.node.pc_power(pc_id, PowerAction::Lock)).await;
+    assert!(matches!(failed, Err(Error::Protocol(_))), "{failed:?}");
+    pc.platform.lock_fails.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(pc.platform.power.lock().unwrap().iter().filter(|a| **a == PowerAction::Lock).count(), 1);
+
     // The PC's user turned PC actions off for the phone.
     pc.node.set_device_toggle(phone_id, "pc_actions", false).unwrap();
     let denied = phone.node.pc_power(pc_id, PowerAction::Lock).await;
@@ -4480,9 +4504,15 @@ async fn new_photos_reach_the_pc_and_come_when_asked() {
     // The phone's user turned photos off for this PC: nothing more comes.
     phone.node.set_device_toggle(pc_id, "photos", false).unwrap();
     assert!(matches!(pc.node.fetch_photo(phone_id, "media:1".into()).await, Err(Error::Denied)));
-    // An oversized preview isn't sent.
-    let big = nectarlink_core::Photo { thumb: vec![0; nectarlink_core::PHOTO_MAX_THUMB_BYTES + 1], ..photo };
-    assert!(matches!(phone.node.photo_taken(big).await, Err(Error::TooLarge)));
+    // An oversized preview costs the preview, not the photo: it goes without one.
+    let big = nectarlink_core::Photo {
+        thumb: vec![0; nectarlink_core::PHOTO_MAX_THUMB_BYTES + 1],
+        ..photo.clone()
+    };
+    assert!(phone.node.photo_taken(big).await.is_ok());
+    // A photo whose name can't be valid still isn't.
+    let bad = nectarlink_core::Photo { name: "../x.jpg".into(), ..photo };
+    assert!(phone.node.photo_taken(bad).await.is_err());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -8112,7 +8142,8 @@ async fn a_phones_wallpaper_comes_when_asked_again_on_change_and_respects_both_p
     use std::sync::atomic::Ordering;
 
     fn jpeg(fill: u8) -> Vec<u8> {
-        let mut bytes = vec![0xFF, 0xD8, 0xFF, 0xE0];
+        let mut bytes =
+            vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x0B, 8, 0x03, 0x0C, 0x01, 0x68, 1, 1, 0x11, 0, 0xFF, 0xD9];
         bytes.resize(30_000, fill);
         bytes
     }
@@ -8141,12 +8172,18 @@ async fn a_phones_wallpaper_comes_when_asked_again_on_change_and_respects_both_p
     assert_eq!(next_wallpaper(&mut pc, phone_id, "the new wallpaper").await, Wallpaper::picture(jpeg(2)));
     assert_eq!(phone.platform.wallpaper_reads.load(Ordering::SeqCst), 2);
 
+    // Told of a change that changed nothing (Android does on colour changes):
+    // read again, and the same picture isn't sent again. Were it sent, it
+    // would come before the next event below.
+    phone.node.wallpaper_changed().await;
+    assert_eq!(phone.platform.wallpaper_reads.load(Ordering::SeqCst), 3);
+
     // Photos off for this PC on the phone: no picture, and it says why.
     phone.node.set_device_toggle(pc_id, "photos", false).unwrap();
     assert_eq!(next_wallpaper(&mut pc, phone_id, "photos off").await, Wallpaper::without(wallpaper::OFF));
     phone.node.set_device_toggle(pc_id, "photos", true).unwrap();
     assert_eq!(next_wallpaper(&mut pc, phone_id, "photos on again").await, Wallpaper::picture(jpeg(2)));
-    assert_eq!(phone.platform.wallpaper_reads.load(Ordering::SeqCst), 2, "the picture read last is kept");
+    assert_eq!(phone.platform.wallpaper_reads.load(Ordering::SeqCst), 3, "the picture read last is kept");
 
     // A live wallpaper: no picture, and why.
     *phone.platform.wallpaper.lock().unwrap() = Some(Wallpaper::without(wallpaper::LIVE));
@@ -10036,6 +10073,86 @@ async fn reverse_mirror_requires_pc_consent_and_remote_input_toggle() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn phone_stylus_reaches_a_pc_that_takes_its_pen() {
+    use nectarlink_core::{MIRROR_CAPTURE, MIRROR_PEN, PC_MIRROR_TOGGLE, PenContact, PenSample, PenTool};
+    use std::sync::atomic::Ordering;
+
+    let mut pc = device_with("Desktop", DeviceKind::Desktop, &[MIRROR_CAPTURE, MIRROR_PEN]).await;
+    let mut phone = device_with("Pixel", DeviceKind::Phone, &[nectarlink_core::MIRROR_VIEW]).await;
+    pair_qr(&mut pc, &mut phone).await;
+    let (pc_id, phone_id) = (pc.node.device_id(), phone.node.device_id());
+    pc.node.set_device_toggle(phone_id, PC_MIRROR_TOGGLE, true).unwrap();
+
+    let pen_at = |x: f32, contact: PenContact| PenSample {
+        x,
+        y: 0.25,
+        contact,
+        tool: PenTool::Pen,
+        pressure: if contact == PenContact::Touch { 0.5 } else { 0.0 },
+        tilt_x: 20.0,
+        tilt_y: -10.0,
+        buttons: 0,
+        time_us: (x * 1_000_000.0) as u64,
+    };
+
+    // A PC that takes no pen is never sent one.
+    assert!(matches!(
+        pc.node.mirror_pen(phone_id, &[pen_at(0.1, PenContact::Hover)]),
+        Err(Error::Unsupported)
+    ));
+
+    // A phone with a stylus says so with a pen away: that asks nothing.
+    phone.node.mirror_pen(pc_id, &[pen_at(0.05, PenContact::Away)]).unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    while let Ok(event) = pc.events.try_recv() {
+        assert!(
+            !matches!(event, NodeEvent::RemoteInputRequested { .. }),
+            "a pen that only went away asks for nothing"
+        );
+    }
+
+    // `remote_input` is the PC's to decide: while it's off there, the pen is
+    // refused and the PC asks.
+    phone.node.mirror_pen(pc_id, &[pen_at(0.1, PenContact::Hover)]).unwrap();
+    wait_for(&mut pc, "pc remote input prompt event", |e| match e {
+        NodeEvent::RemoteInputRequested { device } if *device == phone_id => Some(()),
+        _ => None,
+    })
+    .await;
+    assert!(pc.platform.pen.lock().unwrap().is_empty());
+
+    // Once it's on, every sample arrives once and in order, and none it
+    // refused before, though the first report it takes repeats them.
+    pc.node.set_device_toggle(phone_id, "remote_input", true).unwrap();
+    let stroke = [
+        pen_at(0.2, PenContact::Hover),
+        pen_at(0.3, PenContact::Touch),
+        pen_at(0.4, PenContact::Touch),
+        pen_at(0.5, PenContact::Hover),
+        pen_at(0.5, PenContact::Away),
+    ];
+    for sample in stroke {
+        phone.node.mirror_pen(pc_id, &[sample]).unwrap();
+    }
+    let expected: Vec<PenSample> = stroke.to_vec();
+    let deadline = tokio::time::Instant::now() + WAIT;
+    while pc.platform.pen.lock().unwrap().len() < expected.len() && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(*pc.platform.pen.lock().unwrap(), expected);
+
+    // The phone repeats the pen going away, for a PC that might have missed it.
+    while pc.platform.pen_repeats.load(Ordering::SeqCst) == 0 && tokio::time::Instant::now() < deadline {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert!(pc.platform.pen_repeats.load(Ordering::SeqCst) > 0);
+    assert_eq!(pc.platform.pen.lock().unwrap().len(), expected.len(), "a repeat brings nothing new");
+
+    pc.node.shutdown().await;
+    phone.node.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn queue_offline_fifo_clipboard_replacement_and_drain_on_reconnect() {
     use nectarlink_core::{QueueKind, QueueStatus};
 
@@ -10837,6 +10954,16 @@ async fn a_calls_sound_moves_to_the_pc_and_back() {
         assert!(std::time::Instant::now() < deadline, "the phone wasn't told to stop");
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
+
+    // The phone loses the call's sound while the call goes on (#1183): the PC is told
+    // why, not just that it stopped.
+    phone.node.call_audio_lost(pc_id).await;
+    let deadline = std::time::Instant::now() + WAIT;
+    while !pc.platform.call_audio_asks.lock().unwrap().contains(&"lost".to_owned()) {
+        assert!(std::time::Instant::now() < deadline, "the PC wasn't told the phone lost the sound");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(!pc.platform.call_audio_asks.lock().unwrap().contains(&"stop".to_owned()));
 
     // With the call's sound (or calls) off for the PC on the phone, the PC's ask is refused.
     phone.node.set_device_toggle(pc_id, "call_audio", false).unwrap();

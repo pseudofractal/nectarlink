@@ -72,6 +72,8 @@ mod pc_mirror;
 mod pc_mute;
 mod pc_notifications;
 mod pc_storage;
+#[cfg(any(windows, target_os = "linux"))]
+mod pen_player;
 mod phone_files;
 mod phone_install;
 mod phone_mic;
@@ -263,6 +265,10 @@ impl Platform for DesktopPlatform {
     fn mirror_input(&self, peer: &nectarlink_core::DeviceId, session: u32, input: MirrorInput) {
         pc_mirror::handle_input(peer, session, input);
     }
+    #[cfg(any(windows, target_os = "linux"))]
+    fn mirror_pen(&self, peer: &nectarlink_core::DeviceId, samples: &[nectarlink_core::PenSample]) {
+        pc_mirror::handle_pen(peer, samples);
+    }
     fn mirror_sink(
         &self,
         peer: &nectarlink_core::DeviceId,
@@ -290,6 +296,9 @@ impl Platform for DesktopPlatform {
     }
     fn call_audio_stop_requested(&self, peer: &nectarlink_core::DeviceId) {
         call_audio::end(*peer);
+    }
+    fn call_audio_lost(&self, peer: &nectarlink_core::DeviceId) {
+        call_audio::lost(*peer);
     }
     fn mirror_volume_changed(&self, peer: &nectarlink_core::DeviceId, level: u8) {
         phone_sound::volume_from_phone(*peer, level);
@@ -810,6 +819,11 @@ fn run_setup_window(mode: setup::Mode) -> ExitCode {
 fn main() -> ExitCode {
     #[cfg(linux_gst_nvenc)]
     if let Some(code) = win::gst_nvenc::worker_main() {
+        return code;
+    }
+    // The GPU is opened in a short-lived process of its own (#1179).
+    #[cfg(target_os = "linux")]
+    if let Some(code) = win::video_probe::worker_main() {
         return code;
     }
     let options = parse_options();

@@ -102,7 +102,7 @@ mod imp {
     #[cfg(windows)]
     const DESKTOP_LOOK_EVERY: Duration = Duration::from_millis(200);
 
-    /// How long the capture thread waits for a status to go out to the phone.
+    /// How long a status about the PC's desktop may take to go out to the phone.
     #[cfg(windows)]
     const NOTICE_TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -148,14 +148,9 @@ mod imp {
         }
         #[cfg(target_os = "linux")]
         {
-            let can_encode = openh264_enc_api().is_some();
-            #[cfg(linux_ffmpeg_video)]
-            let can_encode = can_encode || {
-                static HARDWARE_AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-                *HARDWARE_AVAILABLE.get_or_init(|| {
-                    crate::win::video_encoder::Encoder::new("h264", 320, 240, 30, 1_000_000).is_ok()
-                })
-            };
+            // A hardware encoder as far as known: opening one here would
+            // keep the GPU awake for the whole run (#1179).
+            let can_encode = openh264_enc_api().is_some() || crate::win::video_probe::h264_encode();
             if !can_encode {
                 return false;
             }
@@ -228,7 +223,7 @@ mod imp {
             })
         };
         if let Some(previous) = previous {
-            win::input::release_held_buttons();
+            release_held_input();
             crate::input_share::leave_remote();
             // A stop for this phone could arrive after the replacement started.
             if previous.peer != peer {
@@ -237,6 +232,12 @@ mod imp {
         }
         core_host::host().hub.changed(crate::state::Changes::REMOTE);
         core_host::refresh_capabilities();
+        // The pen tablet is made for this screen once the phone says it has a
+        // stylus, ahead of the first stroke; `remote_input` may come on later.
+        let shows_whole_screen = options.watch.is_none() && options.window.is_none() && !options.sound_only;
+        if shows_whole_screen && crate::pen_player::is_available() {
+            crate::pen_player::prepare();
+        }
 
         let stop_on_failure = Arc::clone(&stop);
         if let Err(e) = std::thread::Builder::new()
@@ -263,7 +264,7 @@ mod imp {
             }
         };
         if stopped {
-            win::input::release_held_buttons();
+            release_held_input();
             crate::input_share::leave_remote();
             core_host::host().hub.changed(crate::state::Changes::REMOTE);
             core_host::refresh_capabilities();
@@ -282,12 +283,18 @@ mod imp {
             }
         };
         if let Some(peer) = stopped {
-            win::input::release_held_buttons();
+            release_held_input();
             crate::input_share::leave_remote();
             notify_stopped(peer);
             core_host::host().hub.changed(crate::state::Changes::REMOTE);
             core_host::refresh_capabilities();
         }
+    }
+
+    /// Lets go of whatever the viewer held down: mouse buttons, and the pen.
+    fn release_held_input() {
+        win::input::release_held_buttons();
+        crate::pen_player::release();
     }
 
     fn notify_stopped(peer: DeviceId) {
@@ -377,6 +384,40 @@ mod imp {
         inject();
         #[cfg(target_os = "linux")]
         win::input::with_screencast_input(input_portal, inject);
+    }
+
+    /// Moves the pen tablet for the stylus of the phone viewing this PC's
+    /// screen (`mirror.pen`, `Platform::mirror_pen`): only while it views the
+    /// whole screen, not a player or one window.
+    pub fn handle_pen(peer: &DeviceId, samples: &[nectarlink_core::PenSample]) {
+        let viewing = {
+            let guard = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+            let active = guard
+                .as_ref()
+                .filter(|s| s.peer == *peer && !s.watching && s.window.is_none() && s.video_ready);
+            // The pen draws on the screen this session shows, whatever
+            // another session set before it.
+            #[cfg(windows)]
+            if let Some(active) = active {
+                win::input::set_absolute_area(active.area);
+            }
+            active.is_some()
+        };
+        if !viewing {
+            return;
+        }
+        // Not on Windows' secure desktop, which takes no input from this app
+        // (#1110): the pen is lifted once nothing comes, as for a lost link.
+        #[cfg(windows)]
+        if !win::input::desktop_ready() {
+            return;
+        }
+        // A pen that only went away (the phone saying it has one) takes
+        // nothing over.
+        if samples.iter().any(nectarlink_core::PenSample::is_near) {
+            let _ = crate::input_share::enter_remote(*peer);
+        }
+        crate::pen_player::follow(samples);
     }
 
     pub fn on_event(event: &nectarlink_core::NodeEvent) {
@@ -3624,19 +3665,28 @@ mod imp {
         let mut desktop_looked: Option<Instant> = None;
         #[cfg(windows)]
         let mut dxgi_lost_at: Option<Instant> = None;
-        // Statuses go out in order, from this thread: "back" never overtakes
-        // the prompt it ends.
+        // Statuses go out in order, one at a time from one task, so "back"
+        // never overtakes the prompt it ends, and capture never waits on the
+        // phone for them. The task ends with this loop, when `tell_viewer`
+        // is dropped.
         #[cfg(windows)]
-        let tell_viewer = |code: &'static str| {
-            let sent = runtime.block_on(async {
-                tokio::time::timeout(
-                    NOTICE_TIMEOUT,
-                    node.mirror_notice(peer, nectarlink_core::MIRROR_SCREEN, code),
-                )
-                .await
+        let tell_viewer = {
+            let (notices, mut queued) = tokio::sync::mpsc::unbounded_channel::<&'static str>();
+            let node = node.clone();
+            runtime.spawn(async move {
+                while let Some(code) = queued.recv().await {
+                    let sent = tokio::time::timeout(
+                        NOTICE_TIMEOUT,
+                        node.mirror_notice(peer, nectarlink_core::MIRROR_SCREEN, code),
+                    )
+                    .await;
+                    if !matches!(sent, Ok(Ok(()))) {
+                        tracing::debug!(peer = %peer.short(), code, "couldn't tell the phone about the PC's desktop");
+                    }
+                }
             });
-            if !matches!(sent, Ok(Ok(()))) {
-                tracing::debug!(peer = %peer.short(), code, "couldn't tell the phone about the PC's desktop");
+            move |code: &'static str| {
+                let _ = notices.send(code);
             }
         };
         #[cfg(target_os = "linux")]
@@ -4397,7 +4447,7 @@ mod imp {
         if removed {
             #[cfg(windows)]
             win::input::set_absolute_area(None);
-            win::input::release_held_buttons();
+            release_held_input();
             crate::input_share::leave_remote();
             core_host::host().hub.changed(crate::state::Changes::REMOTE);
             core_host::refresh_capabilities();

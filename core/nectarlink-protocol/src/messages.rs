@@ -1662,6 +1662,10 @@ pub mod mirror {
     pub const TOUCH_MULTI: &str = "mirror.touch.multi";
     /// The highest finger a `mirror.input` touch may name (ten in all).
     pub const MAX_POINTER: u8 = 9;
+    /// Offered by PCs that take the stylus of a phone viewing their screen
+    /// as a pen tablet: pressure, tilt, hover, side buttons and eraser, in
+    /// pen datagrams (`crate::pen`, docs/protocol/mirror.md §4.2).
+    pub const PEN: &str = "mirror.pen";
     /// The session of the phone's own screen; app windows have others.
     pub const SCREEN: u32 = 0;
     /// Apps in a `mirror.apps` answer, at most.
@@ -3152,6 +3156,10 @@ pub mod calls {
     pub const AUDIO_RATE: u32 = 16_000;
     /// Stream reset code: the call's sound stopped (or was refused).
     pub const AUDIO_STOPPED: u32 = 14;
+    /// `call.audio.stop`'s `reason` from a phone that stopped carrying the
+    /// call's sound by itself while the call went on: the phone's system
+    /// stopped letting it reach the sound, not its user moving it back.
+    pub const AUDIO_STOP_LOST: &str = "lost";
     /// Most SIMs (phone accounts that place calls) in one answer.
     pub const MAX_SIMS: usize = 8;
     /// A caller's photo: a JPEG of at most this many bytes.
@@ -3378,6 +3386,23 @@ impl CallAudioStart {
     }
 }
 
+/// Body of `call.audio.stop`, optional: why the sound stopped. Older devices
+/// send it with no body, and a reason they don't know reads as a plain stop.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CallAudioStop {
+    /// [`calls::AUDIO_STOP_LOST`], or none when a person stopped it or the
+    /// call ended.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+impl CallAudioStop {
+    /// Whether the phone lost the call's sound while the call went on.
+    pub fn lost(&self) -> bool {
+        self.reason.as_deref() == Some(calls::AUDIO_STOP_LOST)
+    }
+}
+
 fn is_valid_sim_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= calls::MAX_ID_BYTES && !id.chars().any(char::is_control)
 }
@@ -3577,6 +3602,19 @@ impl PhotoNew {
             // preview that is present must still be the bounded JPEG the
             // protocol describes.
             && (self.thumb.is_empty() || valid_jpeg_within(&self.thumb, photos::MAX_THUMB_BYTES, photos::MAX_THUMB_SIDE))
+    }
+
+    /// The photo with a preview that breaks the bounds dropped rather than the
+    /// whole photo: phones before 0.1.7 sent previews as Android made them,
+    /// which can be larger than [`photos::MAX_THUMB_SIDE`]. `None` when the ID
+    /// or name itself is invalid.
+    pub fn with_valid_thumb(mut self) -> Option<Self> {
+        if !self.thumb.is_empty()
+            && !valid_jpeg_within(&self.thumb, photos::MAX_THUMB_BYTES, photos::MAX_THUMB_SIDE)
+        {
+            self.thumb = Vec::new();
+        }
+        self.is_valid().then_some(self)
     }
 }
 
@@ -6378,11 +6416,11 @@ pub mod wallpaper {
     /// Every reason, for checking what arrives.
     pub const WHYS: [&str; 5] = [LIVE, ACCESS, STORE, OFF, NONE];
 
-    /// Whether `jpeg` is a picture a PC may keep: a JPEG (its start-of-image
-    /// marker) of [`MAX_BYTES`] at most. Whoever shows it still decodes it
+    /// Whether `jpeg` is a picture a PC may keep: a JPEG within [`MAX_BYTES`]
+    /// and [`MAX_SIDE`] pixels per side. Whoever shows it still decodes it
     /// with care.
     pub fn is_valid_jpeg(jpeg: &[u8]) -> bool {
-        (4..=MAX_BYTES).contains(&jpeg.len()) && jpeg.starts_with(&[0xFF, 0xD8, 0xFF])
+        super::valid_jpeg_within(jpeg, MAX_BYTES, MAX_SIDE)
     }
 }
 
@@ -7827,7 +7865,23 @@ name"
         assert!(!PhotoNew { id: "a\\b".into(), ..photo.clone() }.is_valid());
         assert!(!PhotoNew { id: "..".into(), ..photo.clone() }.is_valid());
         assert!(!PhotoNew { name: "../x.png".into(), ..photo.clone() }.is_valid());
-        assert!(!PhotoNew { thumb: vec![0; photos::MAX_THUMB_BYTES + 1], ..photo }.is_valid());
+        assert!(!PhotoNew { thumb: vec![0; photos::MAX_THUMB_BYTES + 1], ..photo.clone() }.is_valid());
+
+        // A preview over the bounds costs the preview, never the photo: phones
+        // before 0.1.7 sent Android's thumbnails as they came, often 600 px tall.
+        let kept =
+            PhotoNew { thumb: jpeg(270, 600), ..photo.clone() }.with_valid_thumb().expect("photo kept");
+        assert!(kept.thumb.is_empty());
+        assert_eq!(kept.id, photo.id);
+        let kept =
+            PhotoNew { thumb: vec![0xff, 0xd8], ..photo.clone() }.with_valid_thumb().expect("photo kept");
+        assert!(kept.thumb.is_empty());
+        assert_eq!(
+            photo.clone().with_valid_thumb().expect("valid").thumb,
+            photo.thumb,
+            "a good preview stays"
+        );
+        assert!(PhotoNew { id: "../x".into(), ..photo }.with_valid_thumb().is_none(), "a bad ID still fails");
     }
 
     #[test]
@@ -7852,6 +7906,16 @@ name"
         assert_eq!(Envelope::from_cbor(&env.to_cbor()).unwrap().body::<CallAudioStart>().unwrap(), start);
         assert!(!CallAudioStart { id: String::new() }.is_valid());
         assert!(!CallAudioStart { id: "1".repeat(calls::MAX_ID_BYTES + 1) }.is_valid());
+        // `call.audio.stop`: no body from older devices, a reason from newer phones.
+        let plain = Envelope::empty(types::CALL_AUDIO_STOP);
+        assert!(!plain.body::<CallAudioStop>().unwrap().lost());
+        let lost = CallAudioStop { reason: Some(calls::AUDIO_STOP_LOST.into()) };
+        let env = Envelope::new(types::CALL_AUDIO_STOP, &lost).unwrap();
+        let read = Envelope::from_cbor(&env.to_cbor()).unwrap().body::<CallAudioStop>().unwrap();
+        assert_eq!(read, lost);
+        assert!(read.lost());
+        assert!(!CallAudioStop { reason: Some("later".into()) }.lost());
+        assert!(!CallAudioStop::default().lost());
         let old = Envelope::new(types::CALL_DIAL, &CallDial { number: "555".into(), sim: None }).unwrap();
         assert_eq!(old.body::<CallDial>().unwrap().sim, None);
         let sims = CallSims {
@@ -9452,14 +9516,48 @@ name"
 
     #[test]
     fn a_wallpaper_round_trips_and_only_a_small_jpeg_is_kept() {
-        let jpeg = |len: usize| {
-            let mut bytes = vec![0xFF, 0xD8, 0xFF, 0xE0];
-            bytes.resize(len, 7);
+        let jpeg_dims = |width: u16, height: u16, len: usize| {
+            let mut bytes = vec![
+                0xFF,
+                0xD8,
+                0xFF,
+                0xC0,
+                0x00,
+                0x0B,
+                8,
+                (height >> 8) as u8,
+                height as u8,
+                (width >> 8) as u8,
+                width as u8,
+                1,
+                1,
+                0x11,
+                0,
+                0xFF,
+                0xD9,
+            ];
+            bytes.resize(len.max(bytes.len()), 7);
             bytes
         };
+        let jpeg = |len: usize| jpeg_dims(360, 780, len);
         assert!(wallpaper::is_valid_jpeg(&jpeg(40_000)));
         assert!(wallpaper::is_valid_jpeg(&jpeg(wallpaper::MAX_BYTES)));
+        assert!(wallpaper::is_valid_jpeg(&jpeg_dims(
+            wallpaper::MAX_SIDE as u16,
+            wallpaper::MAX_SIDE as u16,
+            17
+        )));
         assert!(!wallpaper::is_valid_jpeg(&jpeg(wallpaper::MAX_BYTES + 1)), "too big");
+        assert!(
+            !wallpaper::is_valid_jpeg(&jpeg_dims(wallpaper::MAX_SIDE as u16 + 1, 100, 17)),
+            "width exceeds MAX_SIDE"
+        );
+        assert!(
+            !wallpaper::is_valid_jpeg(&jpeg_dims(100, wallpaper::MAX_SIDE as u16 + 1, 17)),
+            "height exceeds MAX_SIDE"
+        );
+        assert!(!wallpaper::is_valid_jpeg(&jpeg_dims(0, 100, 17)), "zero width");
+        assert!(!wallpaper::is_valid_jpeg(&[0xFF, 0xD8, 0xFF, 0xE0, 0, 2]), "missing SOF header");
         assert!(!wallpaper::is_valid_jpeg(&[0xFF, 0xD8, 0xFF]), "too short");
         assert!(!wallpaper::is_valid_jpeg(b"\x89PNG\r\n\x1a\n not a jpeg"), "not a JPEG");
 
@@ -9481,6 +9579,10 @@ name"
         assert_eq!(Wallpaper::without("melted").sanitized(), Wallpaper::without(wallpaper::NONE));
         assert_eq!(
             Wallpaper::picture(jpeg(wallpaper::MAX_BYTES + 1)).sanitized(),
+            Wallpaper::without(wallpaper::NONE)
+        );
+        assert_eq!(
+            Wallpaper::picture(jpeg_dims(wallpaper::MAX_SIDE as u16 + 1, 100, 17)).sanitized(),
             Wallpaper::without(wallpaper::NONE)
         );
         assert_eq!(
