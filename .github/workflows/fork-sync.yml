@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# This fork only. Every two hours, looks for a new upstream nightly
+# (thtbee/nectarlink's vX.Y.Z-nightly.N) or a new feat/stylus-pen. When either
+# moved, merges the pen branch into that nightly on pen-nightly, gives it the
+# canary version of that nightly (so the desktop built from it by Nix reports
+# the same version as its APK), and starts fork-release.yml and ci.yml on it.
+#
+# FORK_PUSH_TOKEN is a fine-grained token for this repository with Contents and
+# Workflows write access: GITHUB_TOKEN can't push commits that change workflow
+# files, and an upstream nightly often does.
+name: Fork sync
+
+on:
+  schedule:
+    - cron: "23 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Merge and release again even if nothing changed"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM: https://github.com/thtbee/nectarlink.git
+  PEN_BRANCH: feat/stylus-pen
+  BUILD_BRANCH: pen-nightly
+  NIGHTLY_TAG: '^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]+$'
+
+jobs:
+  sync:
+    name: Merge the pen into the latest nightly
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write  # start fork-release.yml and ci.yml
+    steps:
+      - name: Check the push token
+        env:
+          FORK_PUSH_TOKEN: ${{ secrets.FORK_PUSH_TOKEN }}
+        run: |
+          if [ -z "$FORK_PUSH_TOKEN" ]; then echo "::error::the FORK_PUSH_TOKEN secret isn't set"; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.PEN_BRANCH }}
+          fetch-depth: 0
+          token: ${{ secrets.FORK_PUSH_TOKEN }}
+      - name: Is a merge due?
+        id: plan
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          git remote add upstream "$UPSTREAM"
+          nightly=$(git ls-remote --tags --refs upstream 'v*-nightly.*' |
+            awk -F/ '{print $NF}' | grep -E "$NIGHTLY_TAG" | sort -V | tail -n1)
+          if [ -z "$nightly" ]; then echo "::error::upstream has no nightly tag"; exit 1; fi
+          pen=$(git rev-parse "origin/$PEN_BRANCH")
+
+          # The trailers on pen-nightly's head say what it was last merged from.
+          built_from=""
+          if git rev-parse -q --verify "origin/$BUILD_BRANCH" >/dev/null; then
+            built_from=$(git log -1 --format='%(trailers:key=Upstream,valueonly)%(trailers:key=Pen,valueonly)' "origin/$BUILD_BRANCH" | tr -d '\n')
+          fi
+          if [ "$built_from" = "$nightly$pen" ] && [ "$FORCE" != "true" ]; then
+            echo "::notice::already merged $nightly with ${pen:0:7}"
+            echo "due=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          last=$(git ls-remote --tags --refs origin "refs/tags/$nightly-pen.*" |
+            sed -n "s|.*refs/tags/$nightly-pen\.\([0-9]*\)$|\1|p" | sort -n | tail -n1)
+          tag="$nightly-pen.$(( ${last:-0} + 1 ))"
+          version="${nightly#v}+canary.${pen:0:7}"
+          {
+            echo "due=true"
+            echo "nightly=$nightly"
+            echo "pen=$pen"
+            echo "tag=$tag"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+          echo "::notice::merging ${pen:0:7} into $nightly as $tag ($version)"
+      - name: Merge
+        if: steps.plan.outputs.due == 'true'
+        env:
+          NIGHTLY: ${{ steps.plan.outputs.nightly }}
+          PEN: ${{ steps.plan.outputs.pen }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags upstream "refs/tags/$NIGHTLY:refs/tags/$NIGHTLY"
+          git fetch --no-tags origin "$DEFAULT_BRANCH"
+          git switch -C "$BUILD_BRANCH" "$NIGHTLY"
+          # Both sides add to the changelog's Unreleased list; keep both.
+          echo 'CHANGELOG.md merge=union' >> .git/info/attributes
+          git merge --no-ff --no-edit -m "Merge $PEN_BRANCH into $NIGHTLY" "$PEN"
+          # This fork's workflows, so fork-release.yml runs from this commit.
+          git checkout "origin/$DEFAULT_BRANCH" -- .github/workflows/fork-sync.yml .github/workflows/fork-release.yml
+          bash .github/scripts/set-version.sh "$VERSION"
+          git add -A
+          git commit -m "chore(fork): $TAG at version $VERSION" \
+            --trailer "Upstream: $NIGHTLY" --trailer "Pen: $PEN"
+          git push --force origin "$BUILD_BRANCH"
+      - name: Build, check and release it
+        if: steps.plan.outputs.due == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run fork-release.yml --repo "$GITHUB_REPOSITORY" --ref "$BUILD_BRANCH" \
+            -f tag="$TAG" -f version="$VERSION"
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BUILD_BRANCH"
