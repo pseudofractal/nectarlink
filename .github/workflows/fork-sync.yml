@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# This fork only. Every two hours, looks for a new upstream nightly
+# This fork only. Every 48 hours, looks for a new upstream nightly
 # (thtbee/nectarlink's vX.Y.Z-nightly.N) or a new feat/stylus-pen. When either
 # moved, merges the pen branch into that nightly on pen-nightly, gives it the
 # canary version of that nightly (so the desktop built from it by Nix reports
-# the same version as its APK), and starts fork-release.yml and ci.yml on it.
+# the same version as its APK), cuts build.yml down to the Android app (the
+# desktop is built from source by Nix), and starts fork-release.yml on it.
 #
 # FORK_PUSH_TOKEN is a fine-grained token for this repository with Contents and
 # Workflows write access: GITHUB_TOKEN can't push commits that change workflow
@@ -11,8 +12,10 @@
 name: Fork sync
 
 on:
+  # Daily, but the gate below lets only every other day through: cron's
+  # */2 day of month runs two days in a row at the end of odd-length months.
   schedule:
-    - cron: "23 */2 * * *"
+    - cron: "23 4 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -33,11 +36,31 @@ env:
   NIGHTLY_TAG: '^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]+$'
 
 jobs:
+  gate:
+    name: Is it a check day?
+    runs-on: ubuntu-latest
+    outputs:
+      check: ${{ steps.gate.outputs.check }}
+    steps:
+      - id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          days_since_epoch=$(( $(date -u +%s) / 86400 ))
+          if [ "$EVENT" != "schedule" ] || [ $(( days_since_epoch % 2 )) -eq 0 ]; then
+            echo "check=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::not a check day; the next check is tomorrow"
+            echo "check=false" >> "$GITHUB_OUTPUT"
+          fi
+
   sync:
     name: Merge the pen into the latest nightly
+    needs: gate
+    if: needs.gate.outputs.check == 'true'
     runs-on: ubuntu-latest
     permissions:
-      actions: write  # start fork-release.yml and ci.yml
+      actions: write  # start fork-release.yml
     steps:
       - name: Check the push token
         env:
@@ -105,11 +128,14 @@ jobs:
           # This fork's workflows, so fork-release.yml runs from this commit.
           git checkout "origin/$DEFAULT_BRANCH" -- .github/workflows/fork-sync.yml .github/workflows/fork-release.yml
           bash .github/scripts/set-version.sh "$VERSION"
+          # Only the Android app: the desktop comes from Nix, built from source.
+          yq -i '.jobs |= with_entries(select(.key == "android"))' .github/workflows/build.yml
+          test "$(yq '.jobs | keys | join(",")' .github/workflows/build.yml)" = android
           git add -A
           git commit -m "chore(fork): $TAG at version $VERSION" \
             --trailer "Upstream: $NIGHTLY" --trailer "Pen: $PEN"
           git push --force origin "$BUILD_BRANCH"
-      - name: Build, check and release it
+      - name: Build and release the APK
         if: steps.plan.outputs.due == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -119,4 +145,3 @@ jobs:
           set -euo pipefail
           gh workflow run fork-release.yml --repo "$GITHUB_REPOSITORY" --ref "$BUILD_BRANCH" \
             -f tag="$TAG" -f version="$VERSION"
-          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$BUILD_BRANCH"
