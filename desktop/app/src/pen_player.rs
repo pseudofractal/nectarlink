@@ -15,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use nectarlink_core::PenSample;
+use nectarlink_core::{PenContact, PenSample, PenTool};
 use nectarlink_protocol::pen::{LOST_AFTER, PenPlayout};
 
 use crate::platform::pen::{PlatformAlarm, PlatformTablet};
@@ -68,6 +68,7 @@ struct Pen<T> {
     /// The phone's samples, each waiting for the moment it's due.
     playout: PenPlayout,
     stroke: StrokeStats,
+    visit: VisitStats,
     /// When the phone last said anything about the pen.
     heard_at: Instant,
     /// Whether the thread that shows the samples runs.
@@ -89,6 +90,7 @@ impl<T: Tablet> Pen<T> {
             tablet: None,
             playout: PenPlayout::default(),
             stroke: StrokeStats::default(),
+            visit: VisitStats::default(),
             heard_at: now,
             playing: false,
             heard_from_phone: false,
@@ -187,12 +189,24 @@ impl<T: Tablet> Pen<T> {
                 self.ensure_tablet(now);
             }
             let Some(tablet) = self.tablet.as_mut() else { continue };
+            let was_near = tablet.is_near();
             let was_touching = tablet.is_touching();
             tablet.follow(&sample);
-            if tablet.is_touching() {
+            let near = tablet.is_near();
+            let touching = tablet.is_touching();
+            if touching && !was_touching {
+                self.stroke.start(was_near);
+                self.visit.strokes += 1;
+            }
+            if touching {
                 self.stroke.record(&sample, now.saturating_duration_since(next.due));
             } else if was_touching {
                 self.stroke.finish(self.playout.delay());
+            }
+            if near {
+                self.visit.record(&sample);
+            } else if was_near {
+                self.visit.finish(VisitEnd::Away);
             }
         }
         if let Some(tablet) = self.tablet.as_mut() {
@@ -200,20 +214,21 @@ impl<T: Tablet> Pen<T> {
         }
     }
 
-    /// Lifts the pen and takes it out of range.
-    fn lift(&mut self) {
+    /// Lifts the pen and takes it out of range, for the reason `how`.
+    fn lift(&mut self, how: VisitEnd) {
         if let Some(tablet) = self.tablet.as_mut() {
             tablet.take_away();
             tablet.flush();
         }
         self.stroke.finish(self.playout.delay());
+        self.visit.finish(how);
     }
 
     /// Lifts the pen and drops the samples waiting: the phone stopped telling
     /// about it.
     fn take_away(&mut self) {
         self.playout.clear();
-        self.lift();
+        self.lift(VisitEnd::Lost);
     }
 
     /// Does what's due by `now`: shows the samples due, lifts a pen the phone
@@ -223,7 +238,7 @@ impl<T: Tablet> Pen<T> {
     fn step(&mut self, now: Instant) -> Option<Instant> {
         if std::mem::take(&mut self.release_asked) {
             // What waits now came after the release, from the next phone.
-            self.lift();
+            self.lift(VisitEnd::Released);
             self.tablet = None;
         }
         if self.wants_tablet_ahead(now) {
@@ -245,22 +260,47 @@ impl<T: Tablet> Pen<T> {
     }
 }
 
-/// How one stroke, from the tip touching to it lifting, kept the pen's pace:
-/// said in the log, so a stroke that stuttered can be told from the network.
+/// How one stroke, from the tip touching to it lifting, kept the pen's pace,
+/// and what the phone's pen told of it: said in the log, so a stroke that
+/// stuttered can be told from the network, and a pen that reports no tilt, or
+/// presses its hardest early, from one that doesn't. Never where the pen was.
 #[derive(Debug, Default)]
 struct StrokeStats {
     samples: u32,
     first_time_us: u64,
     last_time_us: u64,
+    /// The longest the phone went between two of the stroke's samples.
+    longest_gap_us: u64,
     /// Samples shown more than [`LATE_BY`] after they were due.
     late: u32,
     latest: Duration,
+    /// Whether the pen hovered before the tip touched. A pen that doesn't
+    /// hover comes near only as it touches, so a palm landing first isn't
+    /// ignored.
+    hovered_first: bool,
+    pressure: ValueRange,
+    /// Samples at the hardest press a sample carries: many mean the phone's
+    /// pen reaches it early.
+    full_pressure: u32,
+    tilt_x: ValueRange,
+    tilt_y: ValueRange,
+    /// Every side button held during the stroke.
+    buttons: u8,
+    eraser: bool,
 }
 
 impl StrokeStats {
+    /// The tip touches, after the pen `hovered_first` or straight from away.
+    fn start(&mut self, hovered_first: bool) {
+        self.hovered_first = hovered_first;
+    }
+
     fn record(&mut self, sample: &PenSample, behind: Duration) {
         if self.samples == 0 {
             self.first_time_us = sample.time_us;
+        } else {
+            let gap_us = sample.time_us.saturating_sub(self.last_time_us);
+            self.longest_gap_us = self.longest_gap_us.max(gap_us);
         }
         self.samples += 1;
         self.last_time_us = sample.time_us;
@@ -268,6 +308,14 @@ impl StrokeStats {
             self.late += 1;
         }
         self.latest = self.latest.max(behind);
+        self.pressure.include(sample.pressure);
+        if sample.pressure >= FULL_PRESSURE {
+            self.full_pressure += 1;
+        }
+        self.tilt_x.include(sample.tilt_x);
+        self.tilt_y.include(sample.tilt_y);
+        self.buttons |= sample.buttons;
+        self.eraser |= sample.tool == PenTool::Eraser;
     }
 
     fn finish(&mut self, delay: Duration) {
@@ -281,13 +329,141 @@ impl StrokeStats {
             samples = stroke.samples,
             span_ms = span_us / 1_000,
             rate_hz = rate_hz.round(),
+            longest_gap_ms = stroke.longest_gap_us as f64 / 1_000.0,
             delay_ms = delay.as_secs_f64() * 1_000.0,
             late = stroke.late,
             latest_ms = stroke.latest.as_secs_f64() * 1_000.0,
+            hovered_first = stroke.hovered_first,
+            pressure = %stroke.pressure.label(PRESSURE_DECIMALS),
+            full_pressure = stroke.full_pressure,
+            tilt_x = %stroke.tilt_x.label(TILT_DECIMALS),
+            tilt_y = %stroke.tilt_y.label(TILT_DECIMALS),
+            buttons = buttons_label(stroke.buttons),
+            eraser = stroke.eraser,
             "pen stroke played"
         );
     }
 }
+
+/// What the pen did from coming near the screen to going away: how it
+/// hovered, and the buttons held while it hovered, said in the log, as some
+/// systems keep a pen's hovering, or its buttons, to themselves.
+#[derive(Debug, Default)]
+struct VisitStats {
+    samples: u32,
+    first_time_us: u64,
+    last_time_us: u64,
+    /// Whether the newest sample hovered.
+    hovering: bool,
+    strokes: u32,
+    hover_samples: u32,
+    /// The time between hover samples that came one after another, and how
+    /// many such steps there were: the hovering's rate.
+    hover_span_us: u64,
+    hover_steps: u32,
+    /// Every side button held while hovering.
+    hover_buttons: u8,
+}
+
+impl VisitStats {
+    /// Takes a sample of the pen near the screen.
+    fn record(&mut self, sample: &PenSample) {
+        let hovering = sample.contact == PenContact::Hover;
+        if self.samples == 0 {
+            self.first_time_us = sample.time_us;
+        } else if hovering && self.hovering {
+            self.hover_span_us += sample.time_us.saturating_sub(self.last_time_us);
+            self.hover_steps += 1;
+        }
+        self.samples += 1;
+        self.last_time_us = sample.time_us;
+        self.hovering = hovering;
+        if hovering {
+            self.hover_samples += 1;
+            self.hover_buttons |= sample.buttons;
+        }
+    }
+
+    /// The pen went, for the reason `how`.
+    fn finish(&mut self, how: VisitEnd) {
+        let visit = std::mem::take(self);
+        if visit.samples == 0 {
+            return;
+        }
+        let hover_rate_hz = if visit.hover_span_us == 0 {
+            0.0
+        } else {
+            f64::from(visit.hover_steps) * 1_000_000.0 / visit.hover_span_us as f64
+        };
+        tracing::debug!(
+            near_ms = visit.last_time_us.saturating_sub(visit.first_time_us) / 1_000,
+            strokes = visit.strokes,
+            hover_samples = visit.hover_samples,
+            hover_rate_hz = hover_rate_hz.round(),
+            hover_buttons = buttons_label(visit.hover_buttons),
+            ended = ?how,
+            "pen went away"
+        );
+    }
+}
+
+/// Why a pen near the screen went away, for the log.
+#[derive(Debug, Clone, Copy)]
+enum VisitEnd {
+    /// The phone said it went.
+    Away,
+    /// The phone stopped telling about it ([`LOST_AFTER`]).
+    Lost,
+    /// The phone stopped viewing the screen.
+    Released,
+}
+
+/// The least and the most a value was over a stroke.
+#[derive(Debug, Clone, Copy)]
+struct ValueRange {
+    least: f32,
+    most: f32,
+}
+
+impl Default for ValueRange {
+    /// No value yet.
+    fn default() -> Self {
+        Self { least: f32::INFINITY, most: f32::NEG_INFINITY }
+    }
+}
+
+impl ValueRange {
+    fn include(&mut self, value: f32) {
+        self.least = self.least.min(value);
+        self.most = self.most.max(value);
+    }
+
+    /// `least..most` with `decimals` places, or `none` before any value.
+    fn label(&self, decimals: usize) -> String {
+        if self.least > self.most {
+            return "none".to_owned();
+        }
+        format!("{:.decimals$}..{:.decimals$}", self.least, self.most)
+    }
+}
+
+/// The side buttons in `buttons`, for the log: 1 nearer the tip, 2 the other.
+fn buttons_label(buttons: u8) -> &'static str {
+    let primary = buttons & PenSample::PRIMARY != 0;
+    let secondary = buttons & PenSample::SECONDARY != 0;
+    match (primary, secondary) {
+        (false, false) => "none",
+        (true, false) => "1",
+        (false, true) => "2",
+        (true, true) => "1+2",
+    }
+}
+
+/// The hardest press a sample carries (`docs/protocol/mirror.md` §4.2).
+const FULL_PRESSURE: f32 = 1.0;
+/// Decimal places in the log: pressure as fractions, tilt in whole degrees.
+const PRESSURE_DECIMALS: usize = 2;
+const TILT_DECIMALS: usize = 0;
 
 /// A sample shown later than this after it was due counts as late in a
 /// stroke's log line: the thread wakes within tens of microseconds.
@@ -367,8 +543,6 @@ fn play() {
 
 #[cfg(test)]
 mod tests {
-    use nectarlink_core::{PenContact, PenTool};
-
     use super::*;
 
     thread_local! {
@@ -653,5 +827,69 @@ mod tests {
         let later = first_failure + RETRY_AFTER;
         pen.ensure_tablet(later);
         assert_eq!(pen.failed_at, Some(later), "asked again in a while");
+    }
+
+    #[test]
+    fn a_stroke_tells_what_the_pen_reported() {
+        let arrived = Instant::now();
+        let mut pen = Pen::<FakeTablet>::new(arrived);
+        let hovering = sample(PenContact::Hover, 0);
+        let light = PenSample { pressure: 0.2, tilt_x: -10.0, ..sample(PenContact::Touch, 2_000) };
+        let hardest = PenSample {
+            pressure: 1.0,
+            tilt_x: 25.0,
+            buttons: PenSample::PRIMARY,
+            ..sample(PenContact::Touch, 9_000)
+        };
+        pen.hear(&[hovering, light, hardest], arrived);
+        pen.step(arrived + LOST_AFTER / 2);
+
+        let stroke = &pen.stroke;
+        assert_eq!(stroke.samples, 2);
+        assert!(stroke.hovered_first);
+        assert_eq!(stroke.longest_gap_us, 7_000);
+        assert_eq!(stroke.pressure.label(PRESSURE_DECIMALS), "0.20..1.00");
+        assert_eq!(stroke.full_pressure, 1);
+        assert_eq!(stroke.tilt_x.label(TILT_DECIMALS), "-10..25");
+        assert_eq!(stroke.tilt_y.label(TILT_DECIMALS), "0..0");
+        assert_eq!(buttons_label(stroke.buttons), "1");
+        assert!(!stroke.eraser);
+        assert_eq!(pen.visit.strokes, 1);
+    }
+
+    #[test]
+    fn a_pen_that_doesnt_hover_touches_straight_from_away() {
+        let arrived = Instant::now();
+        let mut pen = pushed::<FakeTablet>(&[PenContact::Touch, PenContact::Touch], arrived);
+        pen.step(arrived + LOST_AFTER / 2);
+        assert_eq!(pen.stroke.samples, 2);
+        assert!(!pen.stroke.hovered_first);
+    }
+
+    #[test]
+    fn hovering_is_timed_only_between_hover_samples() {
+        let mut visit = VisitStats::default();
+        let with_button = PenSample { buttons: PenSample::SECONDARY, ..sample(PenContact::Hover, 4_000) };
+        let samples = [
+            sample(PenContact::Hover, 0),
+            with_button,
+            sample(PenContact::Touch, 6_000),
+            sample(PenContact::Hover, 20_000),
+            sample(PenContact::Hover, 24_000),
+        ];
+        for seen in &samples {
+            visit.record(seen);
+        }
+        assert_eq!(visit.hover_samples, 4);
+        assert_eq!((visit.hover_steps, visit.hover_span_us), (2, 8_000), "not across the touch");
+        assert_eq!(buttons_label(visit.hover_buttons), "2");
+
+        visit.finish(VisitEnd::Away);
+        assert_eq!(visit.samples, 0, "the next visit starts afresh");
+    }
+
+    #[test]
+    fn a_range_with_no_values_says_so() {
+        assert_eq!(ValueRange::default().label(PRESSURE_DECIMALS), "none");
     }
 }
